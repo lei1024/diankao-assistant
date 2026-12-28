@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,7 +41,7 @@ class MainActivity:ComponentActivity(){
                 if(loaded)StudyApp(repo)
                 else Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
                     Column(Modifier.safeDrawingPadding().padding(32.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-                        LakeIllustration(Modifier.size(148.dp,100.dp))
+                        YunnanPhoto(YunnanScene.DIANCHI,Modifier.size(210.dp,120.dp).clip(RoundedCornerShape(18.dp)))
                         Spacer(Modifier.height(24.dp));Text("滇考小助手",style=MaterialTheme.typography.headlineMedium)
                         if(error.isBlank()){Spacer(Modifier.height(14.dp));CircularProgressIndicator();Text("正在准备本地学习数据",Modifier.padding(10.dp))}
                         else{Text("旧版学习记录暂未迁移：$error",Modifier.padding(10.dp));InkButton("重试"){error="";retry++};TextButton({loaded=true}){Text("先使用新版（旧数据仍保留）")}}

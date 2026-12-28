@@ -187,6 +187,9 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                         (it.text("title")+it.text("year")+it.text("examType")).contains(search,true))}
                                         .sortedByDescending{it.optInt("year")}
                                     LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
+                                        if(region=="yn"&&search.isBlank())item {
+                                            YunnanSceneStrip(YunnanScene.MILE,"云岭真题库","弥勒 · 红砖艺术  /  云南省考")
+                                        }
                                         item {
                                             val availableYears=current.filter{it.text("subject")==subject}.map{it.optInt("year")}.toSet()
                                             val missing=(2008..2026).filter{it !in availableYears}
@@ -210,6 +213,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     }
                                 }
                                 2->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                                    item {YunnanSceneStrip(YunnanScene.YUANYANG,"积跬步，至千里","红河 · 元阳哈尼梯田")}
                                     item {
                                         SectionLabel("错题巩固")
                                         CardGroup {
@@ -238,6 +242,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     }
                                 }
                                 else->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                                    item {YunnanSceneStrip(YunnanScene.BANNA,"云岭自习室","西双版纳 · 雨林与亚洲象")}
                                     item {
                                         SectionLabel("学习管理")
                                         CardGroup{
@@ -249,7 +254,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {
                                         SectionLabel("关于")
                                         CardGroup{
-                                            Text("个人学习版 · 2.0.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
+                                            Text("个人学习版 · 2.1.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
                                         }
                                     }
                                 }

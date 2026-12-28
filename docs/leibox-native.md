@@ -13,7 +13,7 @@
 | [玻璃分段标签](https://leibox.pantoria.cn/ai/components/liquid-glass-tabs.json) / [Bilal Abdullah Gürşen](https://liquidglass.onemorethink.dev/docs/tabs) | `GlassSegmentedTabs` / `MotionNavigationBar` | 同一个选中胶囊用 Compose 弹簧平移；原生浅渐变，不模拟折射或实时 WebGL。 |
 | [玻璃标签栏展开菜单](https://leibox.pantoria.cn/ai/components/glass-tab-menu.json) / [solutionb](https://x.com/SolutionB2u/status/2113575003341881728/video/1) | `MotionNavigationBar` | 保留四项真实学习页面，借鉴通透滑动选中块。无创建六宫格，不伪装未实现的导航。 |
 | [立体按压按钮](https://leibox.pantoria.cn/ai/components/tactile-push-button.json) / 少荃 | `InkButton`、`Pill`、`AnswerChoiceCard` | 小幅下压、释放回弹、Android 触觉反馈；不用金属光泽或影响阅读的变化。 |
-| [渐变卡片跟随](https://leibox.pantoria.cn/ai/components/gradient-cover-wall.json) | `StudyCoverCard` / `LakeIllustration` | 原创湖蓝、山绿封面，保留大象与红嘴鸥；仅学习首页使用，不做持续漂移或加载图像。 |
+| [渐变卡片跟随](https://leibox.pantoria.cn/ai/components/gradient-cover-wall.json) | `StudyCoverCard` / `YunnanEditorialCover` | 2.1 使用本地 AI 创作摄影级影像，手动轮播与缩略图切换，跟随系统动效偏好，不自动轮播。 |
 | [Dot 工作状态](https://leibox.pantoria.cn/ai/components/dot-status.json) / [Samir](https://x.com/_samirism/status/2127501855140061519/video/1) | `StatusDots` | 真实操作期间显示三点，停用/离开组合后结束动画；不下载未授权 emoji。 |
 | [玻璃文件夹展开](https://leibox.pantoria.cn/ai/components/glass-folder.json) | `FoldPanel` | 扇层文件夹的简单原创图形，原生真实内容折叠；无系统文件权限行为。 |
 | [点阵波纹与旋涡](https://leibox.pantoria.cn/ai/components/dot-matrix-trio.json) / [Chris Halaska](https://x.com/chalaska/status/2096917032621199665/video/1) | `CompletionBadge` | 交卷时仅一次点阵扩散，展示真实完成状态；不用品牌资产，不在刷题页面循环。 |
@@ -49,6 +49,6 @@ GlassSnackbarHost(snack)
 ```
 
 兼容旧版签名：`CardGroup`、`SectionLabel`、`Hairline`、`InkButton`、`Pill`、
-`StudyProgress`、`LakeIllustration`。所有新的选择、导航和按压组件都把实际事件交给调用方，
+`StudyProgress`、`StudyCoverCard`。所有新的选择、导航和按压组件都把实际事件交给调用方，
 不自行修改答题状态、分数、网络请求或数据库。请在接入后以 Android 实际入口验证点击、返回、
 屏幕旋转、主题和无障碍状态。

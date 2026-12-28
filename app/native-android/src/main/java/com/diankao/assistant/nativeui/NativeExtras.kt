@@ -175,6 +175,7 @@ private suspend fun readDocument(context:android.content.Context,uri:android.net
     Column(Modifier.fillMaxSize()){
         NativePageTitle("云南考情","仅展示 2026 年历史合格线，不是进面分",onBack)
         LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
+            item{YunnanSceneStrip(YunnanScene.MILE,"家乡的方向","弥勒 · 红砖艺术")}
             item{CardGroup{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("2026 云南省考",fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("公共科目行测+申论合计 200 分制。以下是笔试合格线，不代表具体岗位入围分数。",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)

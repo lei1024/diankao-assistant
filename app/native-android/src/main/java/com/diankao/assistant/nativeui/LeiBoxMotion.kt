@@ -243,32 +243,10 @@ internal fun AnswerChoiceCard(
     }
 }
 
-/** Soft gradient hero only for the study landing page. Existing original Yunnan illustration stays. */
+/** Native editorial photography carousel replaces the early schematic illustration. */
 @Composable
-internal fun StudyCoverCard(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit = {}
-) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(19.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(scheme.surface).border(.75.dp, scheme.outline, shape)) {
-        Row(
-            Modifier.fillMaxWidth().background(
-                Brush.linearGradient(listOf(scheme.surface, scheme.secondary.copy(alpha = 0.10f).compositeOver(scheme.surface)))
-            ).padding(17.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                Spacer(Modifier.height(7.dp))
-                Text(subtitle, fontSize = 13.sp, lineHeight = 19.sp, color = scheme.onSurfaceVariant)
-            }
-            LakeIllustration(Modifier.width(120.dp).height(84.dp).clip(RoundedCornerShape(13.dp)))
-        }
-        content()
-    }
+internal fun StudyCoverCard(title:String,subtitle:String,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit={}) {
+    YunnanEditorialCover(title,subtitle,modifier,content)
 }
 
 /** Three breathing native dots while a real operation is active. It is static when motion is disabled. */

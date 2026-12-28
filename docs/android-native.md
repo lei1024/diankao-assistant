@@ -14,3 +14,7 @@
 使用上一版专用 keystore 与相同 applicationId `com.diankao.assistant`。签名环境变量 ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD。密钥及个人题库不在 Git 中。
 个人题库从 `app/public/study-data` 复制到生成资产目录，不打包任何 web dist。源码中无个人题库、凭据或私有 APK。
 测试：原生评分、争议题、材料组不截断、文本导入；本地存在私有题库时可用旧评分引擎生成 54 套试卷评分对照样本。Desktop/web 的 Node 测试和构建独立保留。
+
+## 2.1 云南影像主题
+四张原创 AI 生成摄影级影像（昆明滇池红嘴鸥、西双版纳雨林亚洲象、元阳哈尼梯田、弥勒红砖艺术）以 WebP 本地资源打包，不作为真实实景照片或官方地标记录。全部加起来约 0.48 MB。
+首页 `YunnanEditorialCover` 提供 Compose HorizontalPager、可直接触摸的四张缩略图、原生触感和透明阅读遮罩。无自动播放；减少动态效果偏好时切换直接定位。题库、复盘、个人与考情各自使用静态风物卡；作答、题干、选项和 AI 批改页面无照片背景，不改变 SQLite 数据或评分逻辑。

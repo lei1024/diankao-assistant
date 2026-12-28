@@ -98,34 +98,3 @@ private val Dark = darkColorScheme(
             .background(Brush.horizontalGradient(listOf(scheme.secondary.copy(alpha=.65f),scheme.secondary)),CircleShape))
     }
 }
-@Composable internal fun LakeIllustration(modifier:Modifier=Modifier) {
-    Canvas(modifier) {
-        val w=size.width; val h=size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFEAF1E8),Color(0xFFD0E3DA),Color(0xFFB8D6D2))))
-        fun pt(x:Float,y:Float)=Offset(x*w,y*h)
-        fun ridge(color:Color, coords: List<Pair<Float,Float>>) {
-            drawPath(Path().apply {
-                moveTo(0f,h); coords.forEach { (x,y)->lineTo(x*w,y*h) }; lineTo(w,h);close()
-            },color)
-        }
-        drawCircle(Color(0xFFE8C78F),h*.16f,pt(.75f,.23f))
-        ridge(Color(0xFFAFC7B8),listOf(0f to .64f,.22f to .29f,.38f to .57f,.51f to .13f,.78f to .65f,.9f to .35f,1f to .51f))
-        ridge(Color(0xFF80AA9B),listOf(0f to .73f,.21f to .51f,.36f to .76f,.56f to .43f,.78f to .75f,1f to .56f))
-        drawPath(Path().apply {moveTo(0f,h*.79f);quadraticTo(w*.5f,h*.65f,w,h*.8f);lineTo(w,h);lineTo(0f,h);close()},Color(0xFF6CA3A5))
-        val elephant=Color(0xFF32675F)
-        drawRoundRect(elephant,pt(.09f,.62f),Size(w*.25f,h*.23f),CornerRadius(h*.1f))
-        drawCircle(elephant,h*.12f,pt(.33f,.66f))
-        drawOval(Color(0xFF65958A),pt(.25f,.58f),Size(w*.09f,h*.18f))
-        drawCircle(Color(0xFFF7F3E7),h*.011f,pt(.36f,.64f))
-        for(x in listOf(.12f,.22f,.29f)) drawRoundRect(elephant,pt(x,.78f),Size(w*.045f,h*.17f),CornerRadius(h*.025f))
-        drawPath(Path().apply {moveTo(w*.38f,h*.7f);quadraticTo(w*.43f,h*.96f,w*.47f,h*.75f)},elephant,style=Stroke(h*.045f,cap=StrokeCap.Round))
-        for((x,y) in listOf(.60f to .28f,.86f to .40f)){
-            drawPath(Path().apply {
-                moveTo(w*(x-.09f),h*y);quadraticTo(w*(x-.045f),h*(y-.07f),w*x,h*(y+.025f))
-                quadraticTo(w*(x+.045f),h*(y-.07f),w*(x+.09f),h*y)
-            },Color.White,style=Stroke(h*.022f,cap=StrokeCap.Round))
-            drawCircle(Color(0xFFB8654D),h*.012f,pt(x+.015f,y+.026f))
-        }
-        drawLine(Color(0xFFCEE4E2),pt(.63f,.91f),pt(.92f,.91f),strokeWidth=h*.012f,cap=StrokeCap.Round)
-    }
-}
