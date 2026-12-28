@@ -1,26 +1,156 @@
-# 滇考小助手 · 云南省考与国考
-基于 [1Mengjin/minkao-assistant](https://github.com/1Mengjin/minkao-assistant) 的个人学习改造。保留原作者出处。原仓库未声明通用软件再分发许可证；本 fork 不代表获得独立再分发授权。
+<div align="center">
+  <img src="app/public/icons/icon-192.png" alt="滇考小助手" width="96" />
 
-## Android 2.0 原生客户端
-Android 工程位于 `app/native-android`，独立 Kotlin / Jetpack Compose + SQLite，不再由 Capacitor / React 构建。
-详细迁移、原生功能及 LeiBox 动效说明见 [Android 原生架构](docs/android-native.md) 和 [LeiBox 组件映射](docs/leibox-native.md)。
-桌面 / Web 仍有独立的 React / Tauri 构建，不会打进 Android APK。题库仅在个人学习包内置，请勿公开分发。
+  <h1>滇考小助手</h1>
 
-## 功能
-- 云南省考 / 国考分库，行测六模块、整卷和题型专项训练、错题本、申论练习。
-- 云南风格插画与图标，移动端/桌面端布局。
-- 2026 云南官方合格线与两科成绩对照。仅作历史参考，不代表进面线，未造岗位预测。
-- 作答记录在本地；跨设备手动备份导入。自定义试卷支持 JSON、TXT、Markdown；PDF 文本可复制导入。
+  <p>山水之间，日日有所得。</p>
+  <p>面向云南省考与国考的个人离线备考工具</p>
+  <p><strong>Android 2.1.0</strong> · Kotlin / Jetpack Compose · SQLite · 云南风物主题</p>
 
-## 运行
-`cd app && npm ci && npm test && npm run build`。开发模式 `npm run dev`。
-用户个人题库位于 `app/public/study-data/`（Git 忽略），须从允许个人学习的来源获取。不要将个人题库、第三方题目或带题库的安装包公开上传。原始福建资料仍见上游历史，不当作云南/国考数据；打包时排除。题库覆盖以实际清单为准。
+  <a href="#界面预览">界面预览</a> ·
+  <a href="#核心功能">核心功能</a> ·
+  <a href="#题库覆盖">题库覆盖</a> ·
+  <a href="#本地构建">本地构建</a> ·
+  <a href="#技术架构">技术架构</a>
+</div>
 
-## 个人题库构建
-在有权个人学习的情况下，从原题库仓库取得资料后，运行：
+---
+
+## 项目简介
+
+滇考小助手专注于云南省考和国家公务员考试的行测、申论练习，把整卷模考、专项训练、错题复盘和学习记录集中在一个离线优先的应用中。
+
+Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 实现，不再使用 Capacitor 或 React 渲染界面。2.1 新增云南风物主题，以滇池红嘴鸥、西双版纳亚洲象、元阳哈尼梯田和弥勒红砖艺术为灵感，提供摄影级原创影像和手动切换交互。
+
+## 界面预览
+
+<div align="center">
+  <img src="docs/screenshots/android-dianchi-light.png" alt="浅色首页：昆明滇池红嘴鸥" width="250" />
+  <img src="docs/screenshots/android-banna-light.png" alt="风物切换：西双版纳亚洲象" width="250" />
+  <img src="docs/screenshots/android-mile-dark.png" alt="深色首页：弥勒红砖艺术" width="250" />
+</div>
+
+<div align="center">
+  <img src="docs/screenshots/android-paper-library.png" alt="云南真题题库" width="250" />
+  <img src="docs/screenshots/android-review.png" alt="学习复盘与错题本" width="250" />
+  <img src="docs/screenshots/android-profile.png" alt="个人学习管理" width="250" />
+</div>
+
+> 截图来自 Android 2.1.0 测试模拟器，统计数字为测试记录。云南风物影像为 AI 创作，并非实际景区摄影。
+
+## 核心功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 省考 / 国考题库 | 分区浏览行测与申论，按年份和试卷类型搜索，明确标记资料覆盖缺口 |
+| 整卷练习 | 逐题作答、计时、存疑标记、答题卡、配图放大、草稿自动保存与继续练习 |
+| 行测专项 | 政治理论、常识判断、言语理解、数量关系、判断推理、资料分析；支持年份、题型、顺序和优先未做题筛选 |
+| 学习复盘 | 参考估分、模块表现、错题归档、错题重刷、掌握标记及历史记录 |
+| 申论练习 | 原生材料阅读、段落标记、文字作答、参考答案、自评与可选 BYOK AI 批改 |
+| 自定义试卷 | 原生文件选择与入库预览，支持结构化 JSON、TXT、Markdown；PDF 可复制文本导入，不是 PDF 阅读器 |
+| 学习数据 | SQLite 本地保存，支持 JSON 备份与合并恢复，默认不导出 API Key |
+| 云南考情 | 2026 年官方笔试合格线的历史参考，不将合格线当成岗位进面分 |
+| 云南风物 | 四景手动轮播、缩略图切换、浅色 / 深色主题，保留原生弹性反馈与无障碍选择语义 |
+
+基础刷题无需网络。AI 批改仅在用户主动操作时使用自己配置的 HTTPS 模型接口（OpenAI Compatible / Gemini）；反馈属于非官方练习参考。
+
+## 题库覆盖
+
+以下为 **已导入并进行结构验收的个人学习题库**（2008—2026 年范围），不是 GitHub 仓库内公开附带的数据。
+
+| 考区 | 科目 | 试卷 | 可用题量 | 年份覆盖 |
+| --- | --- | ---: | ---: | --- |
+| 云南省考 | 行测 | 18 | 2,091 | 18 / 19 年，缺 2010 |
+| 云南省考 | 申论 | 23 | 91 道大题 | 16 / 19 年，缺 2008、2009、2026 |
+| 国考 | 行测 | 36 | 4,785 | 19 / 19 年 |
+| 国考 | 申论 | 43 | 211 道大题 | 19 / 19 年 |
+| 合计 |  | **120** | **6,876 道行测 + 302 道申论** |  |
+
+云南 2011—2013 年行测中有联考参考资料，未独立确认是云南同年完整原卷；部分早期申论也为联考参考。题库包含整理版、回忆版与不同卷别，存在重合或缺题的可能，**不代表每年每个卷别完整收录**。缺少参考答案的题目不判定正误，参考答案与估分非官方认证。
+
+个人数据目录：`app/public/study-data/`（Git 忽略）。仓库不公开分发新增第三方试卷、个人题库、带个人题库的安装包或签名凭据。无本地内置题库时，可通过应用导入自行获权使用的试卷。
+
+## 本地构建
+
+### Android 原生客户端（推荐）
+
+要求：JDK 21、Android SDK 36、Gradle Wrapper（随仓库提供）。支持 Android 6.0（API 23）及以上。
 
 ```bash
-python3 scripts/import_gwy.py --repo /path/to/gwy-zhenti --out app/public/study-data
-cd app && npm ci && npm run build
+git clone https://github.com/lei1024/diankao-assistant.git
+cd diankao-assistant/app/native-android
+./gradlew testDebugUnitTest assembleDebug
 ```
-脚本核对源文件散列、题面选项和本地配图、保留题源与缺题审计。没有第三方题库时，本 fork 仅提供导卷和应用代码。
+
+Debug APK 位于 `app/native-android/build/outputs/apk/debug/`，发行包位于 `app/native-android/build/outputs/apk/release/`。
+
+若需发行签名版，请用自己的签名证书，并从环境变量或安全的本地配置提供以下参数，再执行 `./gradlew assembleRelease`：
+
+- `ANDROID_KEYSTORE_PATH`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+已有个人版的用户应使用同一签名证书覆盖安装，不要卸载旧版，以保留学习数据。
+
+### 导入个人题库（可选）
+
+在确认拥有个人学习使用权限的前提下，将适配的源资料仓库下载至本地，与本项目分开存放，然后导入：
+
+```bash
+# 在项目根目录执行
+python3 scripts/import_gwy.py --repo /path/to/gwy-zhenti --out app/public/study-data
+# 如已手动补充经授权的标准 JSON 试卷，重建区域索引
+python3 scripts/reindex_study_data.py --root app/public/study-data
+```
+
+导入器保留题源、原题号、材料关联和缺题审计；构建 Android 时会将本地 `study-data` 复制进个人 APK。上表中的完整个人学习包还包含经核验的补充资料，运行基础导入器并不保证得到相同数量。
+
+### Web / 桌面客户端
+
+原有 React / Vite 与 Tauri 桌面端独立维护，Android 不依赖它们，也不会打包旧网页资源。Android 2.1 的界面和动效目前以原生客户端为准。
+
+```bash
+cd app
+npm ci
+npm test
+npm run dev       # Web 开发
+npm run build     # Web 构建
+npm run tauri:build  # 已配置 Rust / Tauri 工具链时构建桌面端
+```
+
+## 技术架构
+
+```text
+app/native-android/
+├── src/main/java/.../nativeui/
+│   ├── StudyApp.kt          # 原生页面导航与学习流程
+│   ├── PracticeScreen.kt    # 行测 / 申论答题、报告、材料
+│   ├── StudyRepository.kt  # SQLite 仓储、草稿、备份与错题
+│   ├── StudyDomain.kt      # 原生评分、组卷和题目 UID
+│   ├── NativeExtras.kt     # 导入、设置、错题本、考情页
+│   ├── NativeServices.kt   # 本地导入与可选 HTTPS AI 服务
+│   ├── LeiBoxMotion.kt     # 原生交互动效
+│   └── YunnanVisuals.kt    # 云南风物影像与原生轮播
+└── src/main/res/drawable-nodpi/  # 离线 WebP 影像资源
+```
+
+- **Android**：Kotlin 2.2、Jetpack Compose、Material 3、SQLite、AGP 8.12。
+- **数据**：本地题库 JSON + SQLite 学习记录，交卷和错题归档在事务内同步写入。
+- **升级**：首次从旧版覆盖安装时，使用一次性、不可见且禁止联网的 IndexedDB 迁移读取器，迁移完成后销毁；正常启动与所有页面均不依赖 WebView。
+- **设计**：参考 Alma 的原生设计方式及 [LeiBox](https://leibox.pantoria.cn/) 组件与动效，按 Compose 重写，而非嵌入 Web 组件。风物影像以 WebP 本地打包，不自动播放，也不遮挡答题内容。
+
+更多细节：[原生架构与升级说明](docs/android-native.md) · [LeiBox 组件映射](docs/leibox-native.md)。
+
+## 验证记录
+
+- Android 2.1 本地签名构建与原生单元测试通过。
+- 使用可用的 54 套行测资料对照原先评分引擎，评分、正确数、错误数和未作答数一致。
+- 独立 Android API 35 模拟器验证旧版覆盖升级、历史记录迁移、题库导入、草稿恢复、交卷及错题归档。
+- 2.1 模拟器验证四景切换、横向滑动、深色主题及各学习页面；尚未覆盖所有真实机型。
+
+## 致谢与使用边界
+
+本项目基于 [1Mengjin/minkao-assistant](https://github.com/1mengjin/minkao-assistant) 进行个人学习改造，保留原作者出处和感谢。原仓库未明确声明通用软件再分发许可证，本 fork 不代表获得原项目或第三方题库的独立再分发授权。
+
+题目、参考解析及相关素材权利归各自权利人；请仅在获得相应许可的范围内用于学习和研究，不公开分发题库或未经授权的安装包。云南风物影像为原创 AI 视觉素材，仅用于本项目界面演示。
