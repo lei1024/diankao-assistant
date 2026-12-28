@@ -66,6 +66,26 @@ internal class StudyRepository(private val context:Context){
         val bank=asset(mod.text("file"));val seen=withContext(Dispatchers.IO){db.all("attempts").flatMap{it.strings("answeredUids")}.toSet()}
         val p=PaperFactory.topic(bank,scope,filter,seen);cache(p);return p
     }
+    suspend fun lessonCounts(region:String):Map<String,Int> {
+        require(region in setOf("yn","national"))
+        return withContext(Dispatchers.IO){
+            LessonCatalog.all.groupBy{it.module}.flatMap{(module,lessons)->
+                val rows=asset("study-data/banks/$region/$module.json").items("questions")
+                lessons.map{lesson->lesson.id to rows.count(lesson::matches)}
+            }.toMap()
+        }
+    }
+    suspend fun lessonPaper(region:String,lesson:VisualLesson):JSONObject {
+        require(region in setOf("yn","national"))
+        val bank=asset("study-data/banks/$region/"+lesson.module+".json")
+        val matched=bank.items("questions").filter(lesson::matches)
+        require(matched.isNotEmpty()){"暂无匹配该考点的真题"}
+        val seen=withContext(Dispatchers.IO){db.all("attempts").flatMap{it.strings("answeredUids")}.toSet()}
+        val p=PaperFactory.topic(bank.copyJson().put("questions",matched.array()),region,TopicFilter(5,"newest","all","all",true),seen)
+        p.put("title",lesson.title+"（考点关联练习）").put("shortTitle",lesson.title)
+        p.optJSONObject("topicConfig")?.put("lessonId",lesson.id)
+        cache(p);return p
+    }
     suspend fun wrong(section:String="all",count:Int=30):JSONObject{
         val records=withContext(Dispatchers.IO){db.all("wrongBook").filter{!it.optBoolean("mastered")&&(section=="all"||it.text("sectionId")==section)}}
         val p=PaperFactory.wrong(records,count);cache(p);return p

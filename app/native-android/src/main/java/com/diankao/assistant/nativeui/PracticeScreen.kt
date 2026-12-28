@@ -376,6 +376,17 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     }
                     if(revealed) {
                         Box(Modifier.fillMaxWidth().bringIntoViewRequester(analysisAnchor)){SectionLabel("题目解析")}
+                        val related=remember(q){LessonCatalog.related(q).take(3)}
+                        if(related.isNotEmpty()){
+                            var lessonDialog by remember(qid){mutableStateOf<VisualLesson?>(null)}
+                            CardGroup{
+                                Column(Modifier.padding(12.dp)){
+                                    Text("相关图解考点",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                                    related.forEach{lesson->TextButton(onClick={lessonDialog=lesson}){Text(lesson.title+" ↗")}}
+                                }
+                            }
+                            lessonDialog?.let{LessonReviewDialog(it){lessonDialog=null}}
+                        }
                         Text("参考答案  ${q.text("answer").ifBlank{"暂无"}}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
                         if(confidence[qid] in listOf("sure","unsure","guess")||(hintLevels[qid]?:0)>0){
                             Text("我的信心："+when(confidence[qid]){"sure"->"有把握";"unsure"->"犹豫";"guess"->"猜测";else->"未标记"}+

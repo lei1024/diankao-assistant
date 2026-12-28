@@ -142,6 +142,10 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                     "import" -> ImportPage(repo,close,close)
                     "settings" -> NativeSettingsPage(repo,close,{scope.launch{runCatching{refresh()}}})
                     "exam" -> NativeExamPage(close)
+                    "affairs" -> CurrentAffairsPage(close)
+                    "lessons" -> LessonPage(repo,region,close){lesson->
+                        run {active=ActivePaper(repo.lessonPaper(region,lesson),json("practiceFeedback" to true,"autoNext" to false))}
+                    }
                     "wrong" -> NativeWrongPage(state.items("wrong"),repo,close,{scope.launch{runCatching{refresh()}}},{field->
                         run {val p=repo.wrong(field);subPage="";active=ActivePaper(p,JSONObject())}
                     })
@@ -175,6 +179,8 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {CoachDashboard(coach,region,draft!=null,draft?.text("paperTitle").orEmpty(),busy,
                                         onGoal={goalOpen=true},onContinue={draft?.let{history(it)}},onTraining={startSmart()},onReview={startDue()},onRegion={region=it})}
                                     item {SprintCard(sprint,sprintProgress,onOpen={sprintOpen=true})}
+                                    item {LearnCard(onOpen={subPage="lessons"})}
+                                    item {CurrentAffairsCard(onOpen={subPage="affairs"})}
                                     item {CoachWeek(coach)}
                                     item {
                                         StudyCoverCard("日日有所得","保持节奏，专注当下") {
@@ -252,6 +258,8 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                 }
                                 2->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                                     item {RegionTabs(region){region=it}}
+                                    item {LearnCard(onOpen={subPage="lessons"})}
+                                    item {CurrentAffairsCard(onOpen={subPage="affairs"})}
                                     item {CoachWeek(coach)}
                                     item {CoachSkills(coach,onModule={openModule(it)})}
                                     item {YunnanSceneStrip(YunnanScene.YUANYANG,"积跬步，至千里","红河 · 元阳哈尼梯田")}
