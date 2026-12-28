@@ -22,3 +22,9 @@ Alma 本机 Android 源码：Kotlin、Jetpack Compose、Material 3、自定义 d
 
 ## 构建
 `cd app && npm ci && npm test && npm run build && npm run cap:prepare`，随后在 `app/android` 用 Java 21 执行 `./gradlew assembleRelease`。签名环境变量同上一版。
+
+## 验证记录
+- Node 75 个测试通过，包括原生操作入口与原有 IndexedDB 草稿、参考评分、错题本、申论旧数据兼容。
+- Android API 35 ARM64 独立模拟器：1.3.0 同签名覆盖安装 1.4.0，保留旧版答题与存疑标记；恢复到未答题，新增作答，答题卡正确展示两道已答和一道存疑，交卷显示报告并生成错题复盘记录。
+- 模拟器打开 AI/备份兼容页并返回原生页面，真题筛选和年份覆盖可用。系统深色主题已实际查看。
+- 未在用户的真实手机上安装；所有模拟器练习记录为独立测试数据。

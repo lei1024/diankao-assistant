@@ -8,6 +8,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.runtime.mutableIntStateOf
 import com.diankao.assistant.nativeui.*
@@ -32,8 +35,11 @@ class MainActivity : BridgeActivity() {
         compose = ComposeView(this).apply {
             id = View.generateViewId()
             setContent {
+                val dark = isSystemInDarkTheme()
+                val refresh = refreshToken.intValue
+                SideEffect { if (!legacy) updateSystemBars(dark) }
                 DianKaoTheme {
-                    StudyApp(repository, refreshToken.intValue, showLegacy = { openCompatibility() })
+                    StudyApp(repository, refresh, showLegacy = { openCompatibility() })
                 }
             }
         }
@@ -57,8 +63,15 @@ class MainActivity : BridgeActivity() {
         legacyRoot.visibility=View.INVISIBLE
         bridge?.webView?.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
+    private fun updateSystemBars(dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
     private fun openCompatibility() {
         legacy=true
+        updateSystemBars(false)
         compose.visibility=View.GONE
         val bars=ViewCompat.getRootWindowInsets(legacyRoot)?.getInsets(WindowInsetsCompat.Type.systemBars())
         (legacyRoot.layoutParams as? FrameLayout.LayoutParams)?.let {lp->
