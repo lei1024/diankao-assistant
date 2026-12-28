@@ -140,6 +140,7 @@ function main() {
   patchBuildGradle(verInfo);
   patchAndroidManifest();
   patchStatusBarStyle();
+  run('node scripts/prepare-native-android.mjs');
 
   console.log('\n[prepare-android] Capacitor Android 工程准备完成！');
 }

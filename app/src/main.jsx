@@ -7,6 +7,8 @@ import './styles/components.css';
 import './styles/practice.css';
 import './styles/dian.css';
 import App from './App.jsx';
+import { installNativeStudyBridge } from './core/nativeStudyBridge.js';
+installNativeStudyBridge();
 
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(
