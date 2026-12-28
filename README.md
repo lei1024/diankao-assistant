@@ -5,7 +5,7 @@
 
   <p>山水之间，日日有所得。</p>
   <p>面向云南省考与国考的个人离线备考工具</p>
-  <p><strong>Android 2.1.1</strong> · Kotlin / Jetpack Compose · SQLite · 云南风物主题</p>
+  <p><strong>Android 2.2.0</strong> · Kotlin / Jetpack Compose · SQLite · 云南风物主题</p>
 
   <a href="#界面预览">界面预览</a> ·
   <a href="#核心功能">核心功能</a> ·
@@ -20,12 +20,12 @@
 
 滇考小助手专注于云南省考和国家公务员考试的行测、申论练习，把整卷模考、专项训练、错题复盘和学习记录集中在一个离线优先的应用中。
 
-Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 实现，不再使用 Capacitor 或 React 渲染界面。2.1 新增云南风物主题，以滇池红嘴鸥、西双版纳亚洲象、元阳哈尼梯田和弥勒红砖艺术为灵感，提供摄影级原创影像和手动切换交互。2.1.1 统一推出“梯田书页 + 红嘴鸥”立体珐琅质感品牌图标，支持 Android 自适应启动图标，并同步 Web/PWA 和桌面图标源。
+Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 实现，不再使用 Capacitor 或 React 渲染界面。2.1 新增云南风物主题，以滇池红嘴鸥、西双版纳亚洲象、元阳哈尼梯田和弥勒红砖艺术为灵感，提供摄影级原创影像和手动切换交互。2.1.1 统一推出“梯田书页 + 红嘴鸥”立体珐琅质感品牌图标，支持 Android 自适应启动图标，并同步 Web/PWA 和桌面图标源。2.2 重做刷题动线：今日练习优先、材料与题目可拖动分屏、每题手写草稿、专项即时解析以及错题筛选复盘。
 
 ## 界面预览
 
 <div align="center">
-  <img src="docs/screenshots/android-dianchi-light.png" alt="浅色首页：昆明滇池红嘴鸥" width="250" />
+  <img src="docs/screenshots/android-v220-home.png" alt="浅色首页：昆明滇池红嘴鸥" width="250" />
   <img src="docs/screenshots/android-banna-light.png" alt="风物切换：西双版纳亚洲象" width="250" />
   <img src="docs/screenshots/android-mile-dark.png" alt="深色首页：弥勒红砖艺术" width="250" />
 </div>
@@ -36,16 +36,16 @@ Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 
   <img src="docs/screenshots/android-profile.png" alt="个人学习管理" width="250" />
 </div>
 
-> 截图来自 Android 2.1.0 测试模拟器（2.1.1 已更新启动图标），统计数字为测试记录。云南风物影像为 AI 创作，并非实际景区摄影。
+> 首张首页截图来自 Android 2.2.0，其余界面截图来自 2.1.0 测试模拟器，统计数字为测试记录。云南风物影像为 AI 创作，并非实际景区摄影。
 
 ## 核心功能
 
 | 功能 | 说明 |
 | --- | --- |
 | 省考 / 国考题库 | 分区浏览行测与申论，按年份和试卷类型搜索，明确标记资料覆盖缺口 |
-| 整卷练习 | 逐题作答、计时、存疑标记、答题卡、配图放大、草稿自动保存与继续练习 |
-| 行测专项 | 政治理论、常识判断、言语理解、数量关系、判断推理、资料分析；支持年份、题型、顺序和优先未做题筛选 |
-| 学习复盘 | 参考估分、模块表现、错题归档、错题重刷、掌握标记及历史记录 |
+| 整卷练习 | 逐题作答、计时、存疑标记、答题卡、材料分屏、配图与表格放大、每题手写草稿、精确恢复作答位置 |
+| 行测专项 | 政治理论、常识判断、言语理解、数量关系、判断推理、资料分析；支持年份、题型、顺序和优先未做题筛选；即时解析 / 交卷后解析，可选自动切题 |
+| 学习复盘 | 参考估分、模块正确率与耗时、薄弱项、错题筛选复盘、错题重刷和历史记录 |
 | 申论练习 | 原生材料阅读、段落标记、文字作答、参考答案、自评与可选 BYOK AI 批改 |
 | 自定义试卷 | 原生文件选择与入库预览，支持结构化 JSON、TXT、Markdown；PDF 可复制文本导入，不是 PDF 阅读器 |
 | 学习数据 | SQLite 本地保存，支持 JSON 备份与合并恢复，默认不导出 API Key |

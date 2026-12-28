@@ -8,6 +8,10 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import org.json.JSONArray
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -66,16 +70,25 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     val times=remember{mutableStateMapOf<String,Int>().apply{
         initial.optJSONObject("questionTimes")?.let{j->j.keys().forEach{put(it,j.optInt(it))}}
     }}
+    val scratch=remember{mutableStateMapOf<String,JSONArray>().apply{initial.optJSONObject("scratch")?.let{j->j.keys().forEach{k->j.optJSONArray(k)?.let{put(k,it)}}}}}
+    val dirtyScratch=remember{mutableStateMapOf<String,JSONArray>()}
+    val guidedMode=paper.text("mode") in listOf("topic","wrongbook")
+    val feedback=remember{!essayMode&&guidedMode&&initial.optBoolean("practiceFeedback",false)}
+    val autoNext=remember{!essayMode&&guidedMode&&initial.optBoolean("autoNext",false)}
     var elapsed by remember{mutableIntStateOf(initial.optInt("elapsedSeconds"))}
-    var index by remember{mutableIntStateOf(questions.indexOfFirst{ q->
-        (if(essayMode)essays else answers)[q.text("id")].isNullOrBlank()
-    }.coerceAtLeast(0))}
+    var index by remember{mutableIntStateOf(questions.indexOfFirst{it.text("id")==initial.text("currentQid")}.takeIf{it>=0}
+        ?:questions.indexOfFirst{q->(if(essayMode)essays else answers)[q.text("id")].isNullOrBlank()}.coerceAtLeast(0))}
     var inForeground by remember{mutableStateOf(true)}
     var report by remember{mutableStateOf(initial.optJSONObject("scoreSummary"))}
     var submitted by remember{mutableStateOf(initialReport)}
     var showReport by remember{mutableStateOf(initialReport)}
     var showSheet by remember{mutableStateOf(false)}
     var showMaterial by remember{mutableStateOf(false)}
+    var showScratch by remember{mutableStateOf(false)}
+    var splitOpen by remember{mutableStateOf(true)}
+    var splitRatio by remember{mutableFloatStateOf(.43f)}
+    var sheetFilter by remember{mutableStateOf("all")}
+    var wrongOnly by remember{mutableStateOf(false)}
     var confirm by remember{mutableStateOf(false)}
     var exitConfirm by remember{mutableStateOf(false)}
     var saving by remember{mutableStateOf(false)}
@@ -88,10 +101,20 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         "startedAt" to started,"elapsedSeconds" to elapsed,"answers" to JSONObject(answers.toMap()),
         "shenlunAnswers" to JSONObject(essays.toMap()),"uncertain" to JSONObject(marks.toMap()),
         "questionTimes" to JSONObject(times.toMap()),
+        "currentQid" to questions.getOrNull(index)?.text("id").orEmpty(),"practiceFeedback" to feedback,"autoNext" to autoNext,
+
         "aiGrades" to JSONObject(aiGrades.toMap()),"selfScores" to JSONObject(selfScores.toMap()),"highlights" to JSONObject().apply{highlights.forEach{(k,v)->put(k,org.json.JSONArray(v))}})
     suspend fun flush() {
         if(submitted)return
-        jobMutex.withLock { if(!submitted) {repo.save(payload()); savedText="已保存"} }
+        jobMutex.withLock {
+            if(!submitted) {
+                for((k,strokes) in dirtyScratch.toMap()){
+                    repo.saveSketch(id,k,strokes)
+                    if(dirtyScratch[k]===strokes)dirtyScratch.remove(k)
+                }
+                repo.save(payload()); savedText="已保存"
+            }
+        }
     }
     fun saveNow() {
         if(submitted)return
@@ -108,7 +131,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             finally{saving=false}
         }
     }
-    BackHandler { if(showMaterial)showMaterial=false else if(showSheet)showSheet=false else if(submitted)onExit() else exitConfirm=true }
+    BackHandler { if(showScratch)showScratch=false else if(showMaterial)showMaterial=false else if(showSheet)showSheet=false else if(submitted)onExit() else exitConfirm=true }
     LifecycleResumeEffect(Unit) {
         inForeground=true
         onPauseOrDispose { inForeground=false;if(!submitted&&changed>0)work.launch{runCatching{flush()}} }
@@ -131,17 +154,30 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     }
     val q=questions[index.coerceIn(0,questions.lastIndex)]
     val qid=q.text("id")
-    val related=if(essayMode)materials else materials.filter{it.text("id")==q.text("materialId")}
+    val related=if(essayMode)materials else listOfNotNull(materialFor(paper,q))
+    val materialKey=related.joinToString("|"){it.text("id")}
+    val materialScroll=remember(materialKey){ScrollState(0)}
+    val revealed=submitted||(feedback&&!answers[qid].isNullOrBlank())
+    fun isWrong(i:Int):Boolean {
+        val item=questions[i];val selected=answer(answers[item.text("id")].orEmpty());val key=answer(item.text("answer"))
+        return key.isNotBlank()&&selected.isNotBlank()&&selected!=key
+    }
+    val visibleIndices=if(wrongOnly)questions.indices.filter(::isWrong) else questions.indices.toList()
+    val prevIndex=visibleIndices.lastOrNull{it<index}
+    val nextIndex=visibleIndices.firstOrNull{it>index}
+    fun go(i:Int){index=i;if(!submitted)saveNow()}
     var drag by remember{mutableFloatStateOf(0f)}
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton({if(submitted)onExit() else exitConfirm=true}){Icon(Icons.AutoMirrored.Outlined.ArrowBack,"返回")}
             Column(Modifier.weight(1f)) {
                 Text(paper.text("shortTitle").ifBlank{paper.text("title")},fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text(if(submitted)"已交卷 · 参考答案" else (if(showTimer)"${duration(elapsed)} · " else "")+savedText,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if(submitted)if(wrongOnly)"错题复盘 · ${visibleIndices.indexOf(index)+1}/${visibleIndices.size}" else "已交卷 · 参考答案" else (if(showTimer)"${duration(elapsed)} · " else "")+(if(feedback)"即时解析 · " else "")+savedText,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(submitted&&!showReport)IconButton({showReport=true}){Icon(Icons.Outlined.Insights,"查看报告")}
-            IconButton({showSheet=true}){Icon(Icons.Outlined.Apps,"答题卡")}
+            if(submitted&&!essayMode&&!showReport)IconButton({showScratch=true}){Icon(Icons.Outlined.Edit,"查看草稿")}
+            if(wrongOnly)TextButton({wrongOnly=false}){Text("全部")}
+            IconButton({sheetFilter=if(wrongOnly)"wrong" else "all";showSheet=true}){Icon(Icons.Outlined.Apps,"答题卡")}
         }
         StudyProgress(answered.toFloat()/questions.size)
         if(error.isNotBlank()) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
@@ -169,37 +205,70 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                 report?.items("sections")?.forEach{section->
                     CardGroup { Column(Modifier.padding(15.dp)){
                         Text(section.text("name"),fontWeight=FontWeight.Medium)
-                        Text("得分 ${String.format("%.1f",section.optDouble("score",0.0))} · 正确 ${section.optInt("correct")}/${section.optInt("total")}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("正确 ${section.optInt("correct")}/${section.optInt("total")} · 正确率 ${section.optDouble("accuracy",0.0)}%",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("用时 ${duration(section.optInt("totalTimeSec"))} · 平均 ${section.optDouble("avgTimeSec",0.0)} 秒/题",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         StudyProgress((section.optDouble("accuracy",0.0)/100).toFloat())
                     }}
                 }
+                if(!essayMode) {
+                    report?.items("sections")?.filter{it.optInt("total")>0}?.minByOrNull{it.optDouble("accuracy",0.0)}?.let{weak->
+                        CardGroup{Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                            Text("优先巩固 · "+weak.text("name"),fontWeight=FontWeight.SemiBold)
+                            Text("本次正确率 ${weak.optDouble("accuracy",0.0)}% · 建议先复盘错题",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }}
+                    }
+                    val firstWrong=questions.indices.firstOrNull(::isWrong)
+                    if(firstWrong!=null)InkButton("复盘本次错题（${questions.indices.count(::isWrong)}）",Modifier.fillMaxWidth()){wrongOnly=true;index=firstWrong;showReport=false}
+                }
                 Text(paper.text("sourceNote"),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                InkButton("查看逐题解析",Modifier.fillMaxWidth()){index=0;showReport=false}
+                OutlinedButton(onClick={wrongOnly=false;index=0;showReport=false},modifier=Modifier.fillMaxWidth()){Text("查看逐题解析")}
                 OutlinedButton(onClick=onExit,modifier=Modifier.fillMaxWidth()){Text("返回学习")}
             }
         } else {
             val scroll=rememberScrollState()
             LaunchedEffect(index){scroll.scrollTo(0)}
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal=19.dp,vertical=15.dp)
-                .pointerInput(index,essayMode){if(!essayMode)detectHorizontalDragGestures(
+            val density=LocalDensity.current
+            val config=LocalConfiguration.current
+            val viewHeight=with(density){config.screenHeightDp.dp.toPx()}.coerceAtLeast(1f)
+            val split=splitOpen&&related.isNotEmpty()&&!essayMode
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+            if(split){
+                Column(Modifier.weight(splitRatio).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.42f))){
+                    Row(Modifier.fillMaxWidth().padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
+                        Icon(Icons.Outlined.Article,null,Modifier.size(17.dp),tint=MaterialTheme.colorScheme.secondary)
+                        Text("  本题材料",Modifier.weight(1f),fontWeight=FontWeight.SemiBold,fontSize=13.sp)
+                        TextButton({showMaterial=true}){Text("全屏阅读")}
+                        IconButton({splitOpen=false}){Icon(Icons.Outlined.ExpandLess,"收起材料")}
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(materialScroll).padding(horizontal=16.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                        related.forEach{m->
+                            if(m.text("title").isNotBlank())Text(m.text("title"),fontWeight=FontWeight.Medium,fontSize=14.sp)
+                            val body=m.text("html")
+                            if(body.isNotBlank())RichStudyText(body,15) else m.strings("paragraphs").forEach{RichStudyText(it,15)}
+                            m.strings("imgs").forEach{AssetImage(it)}
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(25.dp).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .pointerInput(viewHeight){detectVerticalDragGestures{change,amount->change.consume();splitRatio=(splitRatio+amount/viewHeight).coerceIn(.25f,.68f)}},contentAlignment=Alignment.Center){
+                    Box(Modifier.width(38.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.5f)))
+                }
+            }
+            Column(Modifier.weight(if(split)1f-splitRatio else 1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal=19.dp,vertical=15.dp)
+                .pointerInput(index,essayMode,split,wrongOnly){if(!essayMode&&!split&&related.isEmpty()&&!q.text("stem").contains("<table",true))detectHorizontalDragGestures(
                     onDragStart={drag=0f},onHorizontalDrag={change,amount->change.consume();drag+=amount},
                     onDragEnd={
-                        if(drag>90&&index>0)index--
-                        else if(drag< -90&&index<questions.lastIndex)index++
+                        if(drag>90)prevIndex?.let(::go)
+                        else if(drag< -90)nextIndex?.let(::go)
                     })},verticalArrangement=Arrangement.spacedBy(15.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Text("${index+1} / ${questions.size}",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.width(9.dp))
                     Text(if(essayMode)"申论" else q.text("sectionName"),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
-                    if(!essayMode) TextButton(onClick={
-                        marks[qid]=!(marks[qid]?:false);view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);saveNow()
-                    },enabled=!submitted){
-                        Icon(if(marks[qid]==true)Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,"标记",Modifier.size(18.dp))
-                        Text(if(marks[qid]==true)"已标记" else "存疑",fontSize=12.sp)
-                    }
+
                 }
-                if(related.isNotEmpty()) {
-                    CardGroup {RowCell(if(essayMode)"阅读给定资料" else "阅读本题材料",if(essayMode)"${related.size} 则材料 · 可随时返回" else "资料分析 · 展开完整材料",Icons.Outlined.Article){showMaterial=true}}
+                if(related.isNotEmpty()&&!split) {
+                    CardGroup {RowCell(if(essayMode)"阅读给定资料" else "展开本题材料",if(essayMode)"${related.size} 则材料 · 可随时返回" else "材料与题目同时阅读",Icons.Outlined.Article){if(essayMode)showMaterial=true else splitOpen=true}}
                 }
                 RichStudyText(if(essayMode)q.text("prompt") else q.text("stem"),fontSize=fontSize)
                 if(essayMode) {
@@ -237,13 +306,19 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     options.keys().asSequence().sorted().forEach {letter->
                         val chosen=answers[qid]==letter
                         val key=answer(q.text("answer"))
-                        val correct=submitted&&key.isNotBlank()&&key==letter
-                        val incorrect=submitted&&key.isNotBlank()&&chosen&&!correct
-                        AnswerChoiceCard(letter,chosen,correct,incorrect,!submitted&&!saving,{answers[qid]=letter;saveNow()}){
+                        val correct=revealed&&key.isNotBlank()&&key==letter
+                        val incorrect=revealed&&key.isNotBlank()&&chosen&&!correct
+                        AnswerChoiceCard(letter,chosen,correct,incorrect,!submitted&&!saving&&!revealed,{
+                            answers[qid]=letter;saveNow()
+                            if(autoNext&&(!feedback||key.isNotBlank()&&key==letter)){
+                                val at=index
+                                work.launch{delay(if(feedback)850L else 240L);if(index==at&&!submitted&&!showSheet&&!showScratch&&!showMaterial&&!confirm)nextIndex?.let(::go)}
+                            }
+                        }){
                             RichStudyText(options.text(letter),fontSize-1)
                         }
                     }
-                    if(submitted) {
+                    if(revealed) {
                         SectionLabel("题目解析")
                         Text("参考答案  ${q.text("answer").ifBlank{"暂无"}}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
                         if(answer(q.text("answer")).isBlank())Text("缺少参考答案，本题不判定正误。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -255,12 +330,20 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                 Text(paper.text("sourceNote"),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=16.sp)
                 Spacer(Modifier.height(10.dp))
             }
+            }
             HorizontalDivider(color=MaterialTheme.colorScheme.outline)
-            Row(Modifier.fillMaxWidth().padding(13.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                OutlinedButton(onClick={index--},enabled=index>0,shape=RoundedCornerShape(14.dp)){Text("上一题")}
-                OutlinedButton(onClick={showSheet=true},modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp)){Text("答题卡")}
-                if(index<questions.lastIndex)InkButton("下一题",enabled=!saving){index++}
-                else InkButton(if(submitted)"报告" else "交卷",enabled=!saving){if(submitted)showReport=true else confirm=true}
+            if(!essayMode&&!submitted)Row(Modifier.fillMaxWidth().padding(horizontal=9.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+                TextButton(onClick={marks[qid]=!(marks[qid]?:false);view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);saveNow()}){
+                    Icon(if(marks[qid]==true)Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,null,Modifier.size(17.dp));Text(if(marks[qid]==true)"已存疑" else "存疑",fontSize=12.sp)
+                }
+                TextButton({showScratch=true}){Icon(Icons.Outlined.Edit,null,Modifier.size(17.dp));Text("草稿",fontSize=12.sp)}
+                TextButton({sheetFilter="all";showSheet=true}){Icon(Icons.Outlined.Apps,null,Modifier.size(17.dp));Text("答题卡",fontSize=12.sp)}
+            }
+            Row(Modifier.fillMaxWidth().padding(start=13.dp,end=13.dp,bottom=9.dp,top=3.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                OutlinedButton(onClick={prevIndex?.let(::go)},enabled=prevIndex!=null,modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp)){Text("上一题")}
+                if(essayMode||submitted)OutlinedButton(onClick={sheetFilter=if(wrongOnly)"wrong" else "all";showSheet=true},shape=RoundedCornerShape(14.dp)){Text("答题卡")}
+                if(nextIndex!=null)InkButton("下一题",Modifier.weight(1.45f),enabled=!saving){go(nextIndex)}
+                else InkButton(if(submitted)"报告" else "交卷",Modifier.weight(1.45f),enabled=!saving){if(submitted)showReport=true else confirm=true}
             }
         }
     }
@@ -268,13 +351,20 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("答题卡",fontSize=23.sp,fontWeight=FontWeight.Bold)
             Text("已答 $answered / ${questions.size} · 存疑 ${marks.count{it.value}}",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
+            val filters=if(submitted&&!essayMode)listOf("all" to "全部","unanswered" to "未答","marked" to "存疑","wrong" to "错题") else listOf("all" to "全部","unanswered" to "未答","marked" to "存疑")
+            GlassSegmentedTabs(filters.map{it.second},filters.indexOfFirst{it.first==sheetFilter}.coerceAtLeast(0),{sheetFilter=filters[it].first})
+            val shown=questions.indices.filter{i->
+                val k=questions[i].text("id")
+                when(sheetFilter){"unanswered"->(if(essayMode)essays[k] else answers[k]).isNullOrBlank();"marked"->marks[k]==true;"wrong"->isWrong(i);else->true}
+            }
+            if(shown.isEmpty())Text("没有符合条件的题目",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
             LazyVerticalGrid(GridCells.Adaptive(46.dp),modifier=Modifier.heightIn(max=285.dp),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                items(questions.size){i->
-                    val k=questions[i].text("id"); val done=!(if(essayMode)essays[k] else answers[k]).isNullOrBlank()
-                    val fill=if(i==index)MaterialTheme.colorScheme.primary else if(done)MaterialTheme.colorScheme.secondary.copy(alpha=.18f) else MaterialTheme.colorScheme.surfaceVariant
+                items(shown.size){position->
+                    val i=shown[position];val k=questions[i].text("id"); val done=!(if(essayMode)essays[k] else answers[k]).isNullOrBlank()
+                    val fill=if(i==index)MaterialTheme.colorScheme.primary else if(submitted&&!essayMode&&isWrong(i))MaterialTheme.colorScheme.errorContainer else if(done)MaterialTheme.colorScheme.secondary.copy(alpha=.18f) else MaterialTheme.colorScheme.surfaceVariant
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(fill)
                         .border(if(marks[k]==true)2.dp else 0.dp,if(marks[k]==true)Color(0xFFC09144) else Color.Transparent,RoundedCornerShape(10.dp))
-                        .clickable{index=i;showSheet=false;showReport=false},contentAlignment=Alignment.Center) {
+                        .clickable{wrongOnly=submitted&&sheetFilter=="wrong";go(i);showSheet=false;showReport=false},contentAlignment=Alignment.Center) {
                         Text("${i+1}",fontSize=13.sp,color=if(i==index)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                     }
                 }
@@ -282,6 +372,16 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             InkButton(if(submitted)"查看报告" else "交卷",Modifier.fillMaxWidth(),!saving){showSheet=false;if(submitted)showReport=true else confirm=true}
             Spacer(Modifier.height(14.dp))
         }
+    }
+    LaunchedEffect(showScratch,qid){
+        if(showScratch&&!scratch.containsKey(qid)){
+            try{scratch[qid]=repo.sketch(id,qid)?:JSONArray();error=""}
+            catch(e:Exception){error="读取草稿失败："+(e.message?:"请重试");showScratch=false}
+        }
+    }
+    if(showScratch&&!essayMode&&scratch.containsKey(qid)) key(qid){
+        ScratchPadSheet(initial=scratch[qid]?:JSONArray(),title="第 ${index+1} 题 · 草稿板",readOnly=submitted,onDismiss={showScratch=false},
+            onSave={strokes->scratch[qid]=strokes;dirtyScratch[qid]=strokes;saveNow()})
     }
     if(showMaterial) ModalBottomSheet(onDismissRequest={showMaterial=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().heightIn(max=650.dp).verticalScroll(rememberScrollState()).padding(22.dp),
@@ -319,6 +419,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             work.launch {
                 saving=true
                 try {
+                    flush()
                     val r=jobMutex.withLock {repo.submit(paper,payload()).also{submitted=true}}
                     report=r.optJSONObject("report");showReport=true;confirm=false
                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -362,22 +463,28 @@ private val imagePattern=Regex("""!\[[^\]]*]\(([^)]+)\)|<img[^>]+src\s*=\s*["'](
             .findAll(row.groupValues[1]).map{it.groupValues[1]}.toList()}.filter{it.isNotEmpty()}.toList()
     }
     if(rows.isEmpty()){NativeReadableText(html,fontSize);return}
+    var tableSize by remember(html){mutableIntStateOf(minOf(fontSize,13))}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        Text("数据表 · 横向滑动",Modifier.weight(1f),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton({tableSize=(tableSize-2).coerceAtLeast(11)},enabled=tableSize>11){Text("A−")}
+        TextButton({tableSize=(tableSize+2).coerceAtMost(21)},enabled=tableSize<21){Text("A+")}
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(.75.dp,MaterialTheme.colorScheme.outline,RoundedCornerShape(12.dp))
         .horizontalScroll(rememberScrollState())) {
         rows.forEachIndexed{ri,row->
             Row(Modifier.background(if(ri==0)MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)){
-                row.forEach {cell->Box(Modifier.width(126.dp).heightIn(min=40.dp)
+                row.forEach {cell->Box(Modifier.width((126f*tableSize/13f).dp).heightIn(min=40.dp)
                     .border(.5.dp,MaterialTheme.colorScheme.outlineVariant).padding(9.dp)){
-                    RichStudyText(cell, minOf(fontSize,13))
+                    RichStudyText(cell,tableSize)
                 }}
             }
         }
     }
-    Text("表格可横向滑动；表格原生渲染。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+
 }
 @Composable private fun NativeReadableText(raw:String,fontSize:Int) {
     val content=remember(raw){
-        if(raw.contains(Regex("<[a-zA-Z][^>]*>"))) HtmlCompat.fromHtml(
+        if(raw.contains(Regex("</?[a-zA-Z][^>]*>"))) HtmlCompat.fromHtml(
             raw.replace(Regex("</t[dh]>",RegexOption.IGNORE_CASE),"　|　").replace(Regex("</tr>",RegexOption.IGNORE_CASE),"<br>"),
             HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
         else raw

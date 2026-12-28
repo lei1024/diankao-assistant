@@ -50,6 +50,8 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
     var subType by remember { mutableStateOf("all") }
     var prioritize by remember { mutableStateOf(true) }
     var advanced by remember { mutableStateOf(false) }
+    var practiceFeedback by rememberSaveable { mutableStateOf(true) }
+    var autoNext by rememberSaveable { mutableStateOf(false) }
     var customExpanded by remember { mutableStateOf(false) }
     val snack=remember { SnackbarHostState() }
     suspend fun refresh() { state=repo.state() }
@@ -129,20 +131,32 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                         AnimatedContent(targetState=nav,transitionSpec={fadeIn(tween(130)) togetherWith fadeOut(tween(100))},label="tab") { page->
                             when(page){
                                 0->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                                    val dayFormat=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT)
+                                    val today=dayFormat.format(java.util.Date())
+                                    val todayAnswered=submitted.filter{it.optLong("submittedAt")>0&&dayFormat.format(java.util.Date(it.optLong("submittedAt")))==today}.sumOf{it.optInt("answeredCount")}
+                                    item {
+                                        CardGroup{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                                            Row(verticalAlignment=Alignment.CenterVertically){
+                                                Column(Modifier.weight(1f)){
+                                                    Text("今日练习",fontWeight=FontWeight.Bold,fontSize=18.sp)
+                                                    Text("今日交卷 $todayAnswered / 20 题 · 参考目标",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp)
+                                                }
+                                                Text("$todayAnswered",fontSize=28.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.secondary)
+                                            }
+                                            StudyProgress((todayAnswered/20f).coerceAtMost(1f))
+                                            if(draft!=null)InkButton("继续上次练习 · ${draft.optInt("answeredCount")} 题",Modifier.fillMaxWidth()){history(draft)}
+                                            else InkButton("开始今日专项",Modifier.fillMaxWidth(),modules.isNotEmpty()){topic=modules.firstOrNull{it.text("name").contains("资料分析")}?:modules.firstOrNull();subType="all";advanced=false}
+                                            if(draft!=null)Text(draft.text("paperTitle"),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }}
+                                    }
                                     item {
                                         StudyCoverCard("日日有所得","保持节奏，专注当下") {
                                             Hairline()
-                                            Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                                            Row(Modifier.padding(13.dp),horizontalArrangement=Arrangement.SpaceBetween) {
                                                 Metric("试卷",catalog.size.toString(),Modifier.weight(1f))
                                                 Metric("已交卷",submitted.size.toString(),Modifier.weight(1f))
                                                 Metric("待复盘",wrong.size.toString(),Modifier.weight(1f))
                                             }
-                                        }
-                                    }
-                                    if(draft!=null)item {
-                                        SectionLabel("继续上次练习")
-                                        CardGroup {
-                                            RowCell(draft.text("paperTitle"),"草稿已保存在本机 · 继续作答",Icons.Outlined.PlayCircle){history(draft)}
                                         }
                                     }
                                     item {
@@ -254,7 +268,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {
                                         SectionLabel("关于")
                                         CardGroup{
-                                            Text("个人学习版 · 2.1.1\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
+                                            Text("个人学习版 · 2.2.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
                                         }
                                     }
                                 }
@@ -271,6 +285,12 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                 Text(m.text("name"),fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Text("保留材料题组 · 训练记录自动存储",color=MaterialTheme.colorScheme.onSurfaceVariant)
                 GlassSegmentedTabs(listOf("10题","20题","30题"),listOf(10,20,30).indexOf(count).coerceAtLeast(0),{count=listOf(10,20,30)[it]})
+                Text("作答方式",fontWeight=FontWeight.Medium,fontSize=14.sp)
+                GlassSegmentedTabs(listOf("即时解析","交卷后解析"),if(practiceFeedback)0 else 1,{practiceFeedback=it==0})
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){Text("答题后自动切题");Text(if(practiceFeedback)"答对自动下一题，错题停留解析" else "选择答案后自动下一题",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                    Switch(autoNext,{autoNext=it})
+                }
                 FoldPanel("高级筛选","年份、题型与抽题顺序",advanced,{advanced=it}) {
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         GlassSegmentedTabs(listOf("乱序","最新","顺序"),listOf("shuffle","newest","sequential").indexOf(order).coerceAtLeast(0),{order=listOf("shuffle","newest","sequential")[it]})
@@ -282,7 +302,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                         Row(verticalAlignment=Alignment.CenterVertically){Text("优先未做题",Modifier.weight(1f));Switch(prioritize,{prioritize=it})}
                     }
                 }
-                InkButton("开始训练",Modifier.fillMaxWidth(),!busy){topic=null;run {active=ActivePaper(repo.topic(region,m,count,TopicFilter(count,order,years,subType,prioritize)),JSONObject())}}
+                InkButton("开始训练",Modifier.fillMaxWidth(),!busy){topic=null;run {active=ActivePaper(repo.topic(region,m,count,TopicFilter(count,order,years,subType,prioritize)),json("practiceFeedback" to practiceFeedback,"autoNext" to autoNext))}}
                 Spacer(Modifier.height(10.dp))
             }
         }

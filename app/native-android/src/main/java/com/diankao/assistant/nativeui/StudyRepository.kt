@@ -41,6 +41,14 @@ internal class StudyRepository(private val context:Context){
     }
     suspend fun draft(id:String)=withContext(Dispatchers.IO){db.all("attempts").firstOrNull{it.text("paperId")==id&&it.text("status")=="draft"}?:JSONObject()}
     suspend fun attempt(id:String)=withContext(Dispatchers.IO){db.get("attempts",id)?:JSONObject()}
+    suspend fun sketch(attemptId:String,qid:String):JSONArray?=withContext(Dispatchers.IO){
+        db.get("sketches","$attemptId::$qid")?.optJSONArray("strokes")
+    }
+    suspend fun saveSketch(attemptId:String,qid:String,strokes:JSONArray)=withContext(Dispatchers.IO){
+        require(attemptId.isNotBlank()&&qid.isNotBlank())
+        val id="$attemptId::$qid"
+        db.put("sketches",id,json("id" to id,"attemptId" to attemptId,"qid" to qid,"strokes" to strokes,"updatedAt" to System.currentTimeMillis()))
+    }
     private fun cacheFile(id:String):File {
         require(id.matches(Regex("[A-Za-z0-9_-]+"))){"无效试卷 ID"};return File(File(context.filesDir,"native-sessions"),"$id.json")
     }
@@ -131,13 +139,13 @@ internal class StudyRepository(private val context:Context){
         if(!includeKey)s.optJSONObject("byok")?.put("apiKey","")
         s.remove("sync")
         json("schemaVersion" to "1.0","app" to "diankao-exam-platform","apiKeyRedacted" to (!includeKey&&hasKey),
-            "data" to json("customPapers" to db.all("customPapers").array(),"attempts" to db.all("attempts").array(),"wrongBook" to db.all("wrongBook").array(),"settings" to s,"sessions" to db.all("sessions").array()))
+            "data" to json("customPapers" to db.all("customPapers").array(),"attempts" to db.all("attempts").array(),"wrongBook" to db.all("wrongBook").array(),"settings" to s,"sessions" to db.all("sessions").array(),"sketches" to db.all("sketches").array()))
     }
     suspend fun importBackup(payload:JSONObject)=withContext(Dispatchers.IO){
         val data=payload.optJSONObject("data")?:error("备份格式无效：缺少 data 节点")
         var count=0
         db.transaction {
-            for(bucket in listOf("customPapers","attempts","wrongBook","sessions")){
+            for(bucket in listOf("customPapers","attempts","wrongBook","sessions","sketches")){
                 for(row in data.items(bucket)){
                     val id=row.text("id");if(id.isBlank())continue
                     val previous=db.get(bucket,id);if(previous!=null&&stamp(previous)>stamp(row))continue

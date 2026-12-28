@@ -63,7 +63,7 @@ internal enum class YunnanScene(
     val shape=RoundedCornerShape(21.dp)
     Column(modifier.fillMaxWidth().clip(shape).background(colors.surface)
         .border(.75.dp,colors.outline,shape)){
-        HorizontalPager(state=pager,modifier=Modifier.fillMaxWidth().aspectRatio(1.93f),
+        HorizontalPager(state=pager,modifier=Modifier.fillMaxWidth().aspectRatio(2.25f),
             userScrollEnabled=true,key={scenes[it].name}){i->
             val scene=scenes[i]
             Box(Modifier.fillMaxSize()){
@@ -102,7 +102,7 @@ internal enum class YunnanScene(
                         if(index!=pager.currentPage){view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             scope.launch{if(motion)pager.animateScrollToPage(index) else pager.scrollToPage(index)}}
                     }).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    YunnanPhoto(scene,Modifier.fillMaxWidth().height(43.dp).clip(RoundedCornerShape(8.dp)))
+                    YunnanPhoto(scene,Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)))
                     Text(scene.shortName,fontSize=11.sp,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Medium,
                         color=if(selected)colors.onSurface else colors.onSurfaceVariant,modifier=Modifier.padding(top=3.dp,bottom=1.dp),
                         maxLines=1,overflow=TextOverflow.Ellipsis)
