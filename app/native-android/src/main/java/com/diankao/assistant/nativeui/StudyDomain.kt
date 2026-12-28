@@ -22,7 +22,9 @@ internal fun uid(q:JSONObject,paper:JSONObject):String = q.text("uid").ifBlank{
 }
 internal fun uncertain(a:JSONObject,id:String):Boolean {
     val raw=a.opt("uncertain")?:a.opt("flagged")
-    return when(raw){is JSONObject->raw.optBoolean(id);is JSONArray->(0 until raw.length()).any{raw.optString(it)==id};else->false}
+    val self=a.optJSONObject("confidence")?.text(id).orEmpty()
+    return self in listOf("unsure","guess")||a.optJSONObject("hintUsed")?.optBoolean(id)==true||
+        when(raw){is JSONObject->raw.optBoolean(id);is JSONArray->(0 until raw.length()).any{raw.optString(it)==id};else->false}
 }
 internal fun merge(old:JSONObject,changes:JSONObject):JSONObject=old.copyJson().apply{
     changes.keys().forEach{k->
@@ -65,7 +67,7 @@ internal object NativeScore {
                 if(user.isNotEmpty()&&(user==key||q.strings("altAnswers").map(::answer).contains(user))){optimistic+=weight;affected++}
             }else if(ok){min+=weight;optimistic+=weight}
             results+=json("qid" to q.opt("id"),"uid" to qUid,"sectionId" to sec.id,"sectionName" to sec.name,
-                "subType" to q.text("subType"),"userAnswer" to user,"correctAnswer" to key,"isAnswered" to user.isNotEmpty(),"isCorrect" to ok,"isWrong" to w,
+                "subType" to q.text("subType"),"confidence" to a.optJSONObject("confidence")?.text(id).orEmpty(),"isAssisted" to (a.optJSONObject("hintUsed")?.optBoolean(id)==true),"userAnswer" to user,"correctAnswer" to key,"isAnswered" to user.isNotEmpty(),"isCorrect" to ok,"isWrong" to w,
                 "isUncertain" to u,"isDisputed" to q.optBoolean("disputed"),"timeSec" to t,
                 "stemPreview" to q.text("stem").replace(Regex("<[^>]+>"),"").take(60),"sourcePaperId" to q.text("sourcePaperId"),
                 "sourceShortTitle" to q.text("sourceShortTitle"),"sourceQid" to q.opt("sourceQid"),"year" to q.opt("year"),"weight" to weight)
@@ -80,7 +82,14 @@ internal object NativeScore {
             "isOvertime" to (s.rec>0&&s.time>s.rec*60))}
         val timed=sections.sumOf{it.timed};val sum=sections.sumOf{it.time}; val totalTime=if(sum>0)sum else a.optInt("elapsedSeconds")
         val avg=if(timed>0)round1(sum.toDouble()/timed) else if(answered>0)round1(totalTime.toDouble()/answered) else 0.0
-        return json("mode" to paper.text("mode").ifBlank{"full"},"totalQuestions" to qs.size,"answeredCount" to answered,
+        val independent=results.filter{it.optBoolean("isAnswered")&&!it.optBoolean("isDisputed")&&
+            !it.optBoolean("isAssisted")&&it.text("correctAnswer").isNotBlank()}
+        val tagged=independent.filter{it.text("confidence") in listOf("sure","unsure","guess")}
+        val calibration=json("tagged" to tagged.size,"sureWrong" to tagged.count{it.text("confidence")=="sure"&&it.optBoolean("isWrong")},
+            "guessCorrect" to tagged.count{it.text("confidence")=="guess"&&it.optBoolean("isCorrect")},
+            "unsureCorrect" to tagged.count{it.text("confidence")=="unsure"&&it.optBoolean("isCorrect")},
+            "assisted" to results.count{it.optBoolean("isAnswered")&&it.optBoolean("isAssisted")})
+        return json("mode" to paper.text("mode").ifBlank{"full"},"calibration" to calibration,"totalQuestions" to qs.size,"answeredCount" to answered,
             "unansweredCount" to (qs.size-answered),"gradableCount" to gradable,"correctCount" to correct,"wrongCount" to wrong,
             "accuracy" to if(gradable>0)round1(correct*100.0/gradable) else 0.0,"weightedScore" to cap(raw),"equalScore" to round1(correct*max/qs.size),
             "scoreRange" to json("minScore" to cap(min),"maxScore" to cap(optimistic),"hasDisputedRange" to (cap(min)!=cap(optimistic)),

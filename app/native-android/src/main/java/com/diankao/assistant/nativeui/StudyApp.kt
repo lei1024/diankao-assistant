@@ -54,6 +54,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
     var autoNext by rememberSaveable { mutableStateOf(false) }
     var customExpanded by remember { mutableStateOf(false) }
     var goalOpen by remember { mutableStateOf(false) }
+    var sprintOpen by rememberSaveable { mutableStateOf(false) }
     val snack=remember { SnackbarHostState() }
     suspend fun refresh() { state=repo.state() }
     fun run(block:suspend ()->Unit) {
@@ -89,6 +90,30 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
     val wrong=state.items("wrong").filter{!it.optBoolean("mastered")}
     val scopedModules=modules.filter{it.text("file").startsWith("study-data/banks/$region/")}
     val coach=remember(state,region,scopedModules){CoachEngine.plan(attempts,wrong,scopedModules,region,goal=state.optInt("dailyGoal",20))}
+    val plans=state.items("sprints").filter{it.text("region")==region}
+    val sprint=plans.firstOrNull{it.text("status")=="active"}
+    val lastSprint=plans.firstOrNull{it.text("status")=="complete"}
+    val sprintProgress=remember(sprint,attempts){sprint?.let{SprintEngine.progress(it,attempts)}}
+    fun startSprintPhase()=run {
+        val plan=sprint?:error("请选择冲刺时长")
+        val next=sprintProgress?.next?:error("本次训练已完成")
+        val phase=next.phase
+        val draftStep=next.draft
+        if(draftStep!=null){
+            val a=repo.attempt(draftStep.text("id"))
+            active=ActivePaper(repo.paper(json("id" to a.text("paperId"))),a)
+        }else{
+            val sprintPaper=if(phase.kind=="due"&&coach.due>0)repo.dueReview(region,phase.count) else{
+                val recommendation=coach.recommended?:error("正在准备题库")
+                val m=repo.modules(region).firstOrNull{it.text("id")==recommendation.id}?:error("模块暂不可用")
+                val subtype=if(phase.kind=="focus")recommendation.weakestType?:"all" else "all"
+                repo.topic(region,m,phase.count,TopicFilter(phase.count,"shuffle","all",subtype,true))
+            }
+            active=ActivePaper(sprintPaper,json("sprintId" to plan.text("id"),"sprintStep" to phase.key,
+                "sprintMinutes" to phase.minutes,"practiceFeedback" to true,"autoNext" to false))
+        }
+        sprintOpen=false
+    }
     fun startSmart()=run{
         val target=coach.recommended?:error("正在准备题库")
         val selected=repo.modules(region).firstOrNull{it.text("id")==target.id}?:error("该模块暂不可用")
@@ -105,7 +130,10 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                 val a=active!!
                 key(a.paper.text("id"),a.attempt.text("id"),a.report) {
                     PracticeScreen(repo,a.paper,a.attempt,a.report,onExit={
-                        active=null;scope.launch {runCatching {refresh()}}
+                        active=null
+                        val linked=state.items("sprints").firstOrNull{it.text("id")==a.attempt.text("sprintId")&&it.text("status")=="active"}
+                        if(linked!=null){region=linked.text("region");nav=0;sprintOpen=true}
+                        scope.launch {runCatching {refresh()}}
                     })
                 }
             } else if (subPage.isNotEmpty()) {
@@ -146,6 +174,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                 0->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                                     item {CoachDashboard(coach,region,draft!=null,draft?.text("paperTitle").orEmpty(),busy,
                                         onGoal={goalOpen=true},onContinue={draft?.let{history(it)}},onTraining={startSmart()},onReview={startDue()},onRegion={region=it})}
+                                    item {SprintCard(sprint,sprintProgress,onOpen={sprintOpen=true})}
                                     item {CoachWeek(coach)}
                                     item {
                                         StudyCoverCard("日日有所得","保持节奏，专注当下") {
@@ -271,7 +300,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {
                                         SectionLabel("关于")
                                         CardGroup{
-                                            Text("个人学习版 · 3.0.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
+                                            Text("个人学习版 · 4.0.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
                                         }
                                     }
                                 }
@@ -282,6 +311,12 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
             }
         }
     }
+    if(sprintOpen&&active==null)SprintSheet(sprint,sprintProgress,lastSprint,coach,busy,
+        onDismiss={sprintOpen=false},
+        onCreate={minutes->run{repo.startSprint(region,minutes);refresh()}},
+        onStart={startSprintPhase()},
+        onFinish={sprint?.let{p->run{repo.finishSprint(p.text("id"));refresh();snack.showSnackbar("冲刺总结已保存")}}},
+        onEnd={sprint?.let{p->run{repo.endSprint(p.text("id"));refresh()}}})
     if(goalOpen)ModalBottomSheet(onDismissRequest={goalOpen=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface){
         Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
             Text("每日行测目标",fontSize=24.sp,fontWeight=FontWeight.Bold)

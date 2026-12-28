@@ -53,6 +53,8 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     var showTimer by remember{mutableStateOf(true)}
     LaunchedEffect(Unit){val ui=repo.settings().optJSONObject("ui");fontSize=when(ui?.text("fontSize")){"sm"->15;"lg"->20;else->17};showTimer=ui?.optBoolean("showTimer",true)?:true}
     val highlights=remember{mutableStateMapOf<String,List<String>>().apply{initial.optJSONObject("highlights")?.let{j->j.keys().forEach{k->put(k,j.strings(k))}}}}
+    val confidence=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("confidence")?.toStringMap().orEmpty())}}
+    val hintLevels=remember{mutableStateMapOf<String,Int>().apply{initial.optJSONObject("hintLevels")?.let{j->j.keys().forEach{k->put(k,j.optInt(k))}}}}
     val wrongReasons=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("wrongReasons")?.toStringMap().orEmpty())}}
     val coachTips=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("coachTips")?.toStringMap().orEmpty())}}
     var coachConfirm by remember{mutableStateOf(false)}
@@ -82,6 +84,9 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     val feedback=remember{!essayMode&&guidedMode&&initial.optBoolean("practiceFeedback",false)}
     val autoNext=remember{!essayMode&&guidedMode&&initial.optBoolean("autoNext",false)}
     var elapsed by remember{mutableIntStateOf(initial.optInt("elapsedSeconds"))}
+    val sprintMinutes=initial.optInt("sprintMinutes")
+    val budgetMinutes=if(sprintMinutes>0)sprintMinutes else if(!guidedMode)paper.optInt("durationMinutes") else 0
+    val remainSeconds=(budgetMinutes*60-elapsed).coerceAtLeast(0)
     var index by remember{mutableIntStateOf(questions.indexOfFirst{it.text("id")==initial.text("currentQid")}.takeIf{it>=0}
         ?:questions.indexOfFirst{q->(if(essayMode)essays else answers)[q.text("id")].isNullOrBlank()}.coerceAtLeast(0))}
     var inForeground by remember{mutableStateOf(true)}
@@ -105,6 +110,9 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         "subject" to paper.text("subject"),"mode" to paper.text("mode").ifBlank{"full"},
         "orderMode" to paper.opt("orderMode"),"topicConfig" to paper.opt("topicConfig"),"status" to "draft",
         "startedAt" to started,"elapsedSeconds" to elapsed,"answers" to JSONObject(answers.toMap()),
+        "sprintId" to initial.text("sprintId"),"sprintStep" to initial.text("sprintStep"),"sprintMinutes" to sprintMinutes,
+        "confidence" to JSONObject(confidence.toMap()),"hintLevels" to JSONObject(hintLevels.toMap()),
+        "hintUsed" to JSONObject().apply{hintLevels.forEach{(k,v)->put(k,v>0)}},
         "shenlunAnswers" to JSONObject(essays.toMap()),"uncertain" to JSONObject(marks.toMap()),
         "questionTimes" to JSONObject(times.toMap()),"wrongReasons" to JSONObject(wrongReasons.toMap()),"coachTips" to JSONObject(coachTips.toMap()),
         "currentQid" to questions.getOrNull(index)?.text("id").orEmpty(),"practiceFeedback" to feedback,"autoNext" to autoNext,
@@ -179,7 +187,10 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             IconButton({if(submitted)onExit() else exitConfirm=true}){Icon(Icons.AutoMirrored.Outlined.ArrowBack,"返回")}
             Column(Modifier.weight(1f)) {
                 Text(paper.text("shortTitle").ifBlank{paper.text("title")},fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text(if(submitted)if(wrongOnly)"错题复盘 · ${visibleIndices.indexOf(index)+1}/${visibleIndices.size}" else "已交卷 · 参考答案" else (if(showTimer)"${duration(elapsed)} · " else "")+(if(feedback)"即时解析 · " else "")+savedText,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                val timerLabel=if(!showTimer)"" else if(budgetMinutes>0)
+                    (if(remainSeconds==0)"参考时限已到 · " else "剩余 ${duration(remainSeconds)} · ")
+                    else "${duration(elapsed)} · "
+                Text(if(submitted)if(wrongOnly)"错题复盘 · ${visibleIndices.indexOf(index)+1}/${visibleIndices.size}" else "已交卷 · 参考答案" else timerLabel+(if(feedback)"即时解析 · " else "")+savedText,fontSize=12.sp,color=if(!submitted&&showTimer&&budgetMinutes>0&&remainSeconds<=60)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(submitted&&!showReport)IconButton({showReport=true}){Icon(Icons.Outlined.Insights,"查看报告")}
             if(submitted&&!essayMode&&!showReport)IconButton({showScratch=true}){Icon(Icons.Outlined.Edit,"查看草稿")}
@@ -218,6 +229,15 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     }}
                 }
                 if(!essayMode) {
+                    report?.optJSONObject("calibration")?.let{cal->
+                        if(cal.optInt("tagged")>0||cal.optInt("assisted")>0)CardGroup{Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Text("信心校准",fontWeight=FontWeight.Bold,fontSize=17.sp)
+                            Text("独立、有效并记录信心的题：${cal.optInt("tagged")} 道",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("确定但做错  ${cal.optInt("sureWrong")} 题   ·   猜测答对  ${cal.optInt("guessCorrect")} 题")
+                            Text("犹豫答对  ${cal.optInt("unsureCorrect")} 题   ·   使用提示  ${cal.optInt("assisted")} 题",fontSize=13.sp)
+                            Text("答对并不总等于掌握。猜测、犹豫和提示题进入待巩固；提示题不计独立能力统计。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }}
+                    }
                     report?.items("sections")?.filter{it.optInt("total")>0}?.minByOrNull{it.optDouble("accuracy",0.0)}?.let{weak->
                         CardGroup{Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                             Text("优先巩固 · "+weak.text("name"),fontWeight=FontWeight.SemiBold)
@@ -271,13 +291,42 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Text("${index+1} / ${questions.size}",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.width(9.dp))
-                    Text(if(essayMode)"申论" else q.text("sectionName"),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f))
-
+                    Text(if(essayMode)"申论" else q.text("sectionName"),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(!essayMode&&!submitted&&showTimer)Text(duration(times[qid]?:0),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(!essayMode&&!submitted&&!revealed&&feedback&&(hintLevels[qid]?:0)<2){
+                        TextButton(onClick={hintLevels[qid]=((hintLevels[qid]?:0)+1).coerceAtMost(2);saveNow()},contentPadding=PaddingValues(horizontal=7.dp)){
+                            Icon(Icons.Outlined.Lightbulb,null,Modifier.size(16.dp))
+                            Text(if((hintLevels[qid]?:0)==0)"思路提示" else "再提示",fontSize=12.sp)
+                        }
+                    }
                 }
                 if(related.isNotEmpty()&&!split) {
                     CardGroup {RowCell(if(essayMode)"阅读给定资料" else "展开本题材料",if(essayMode)"${related.size} 则材料 · 可随时返回" else "材料与题目同时阅读",Icons.Outlined.Article){if(essayMode)showMaterial=true else splitOpen=true}}
                 }
                 RichStudyText(if(essayMode)q.text("prompt") else q.text("stem"),fontSize=fontSize)
+                if(!essayMode&&!submitted) {
+                    if(!revealed){
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            Text("作答信心",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            val levels=listOf("sure" to "有把握","unsure" to "犹豫","guess" to "猜测")
+                            levels.forEach{(code,label)->
+                                Box(Modifier.weight(1f).padding(horizontal=2.dp)){
+                                    FilterChip(selected=confidence[qid]==code,onClick={confidence[qid]=if(confidence[qid]==code)"" else code;saveNow()},label={Text(label,fontSize=11.sp,maxLines=1)},modifier=Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                    }
+                    val level=hintLevels[qid]?:0
+                    if(level>0){val cue=ThinkingHints.forQuestion(q)
+                        CardGroup{Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                            Text("思路提示 · 不揭晓答案",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
+                            Text("1. "+cue.first,fontSize=13.sp)
+                            if(level>1)Text("2. "+cue.second,fontSize=13.sp)
+                            Text("已记录为辅助作答，独立能力诊断不计此题。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }}
+                    }
+                }
                 if(essayMode) {
                     q.strings("requirements").forEach{RichStudyText(it,13)}
                     val max=q.optInt("maxChars")
@@ -328,6 +377,10 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     if(revealed) {
                         Box(Modifier.fillMaxWidth().bringIntoViewRequester(analysisAnchor)){SectionLabel("题目解析")}
                         Text("参考答案  ${q.text("answer").ifBlank{"暂无"}}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
+                        if(confidence[qid] in listOf("sure","unsure","guess")||(hintLevels[qid]?:0)>0){
+                            Text("我的信心："+when(confidence[qid]){"sure"->"有把握";"unsure"->"犹豫";"guess"->"猜测";else->"未标记"}+
+                                if((hintLevels[qid]?:0)>0)" · 使用思路提示" else "",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         if(answer(q.text("answer")).isBlank())Text("缺少参考答案，本题不判定正误。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(q.optBoolean("disputed"))Text("此题存在答案争议",color=MaterialTheme.colorScheme.error)
                         RichStudyText(q.text("analysis"),15)

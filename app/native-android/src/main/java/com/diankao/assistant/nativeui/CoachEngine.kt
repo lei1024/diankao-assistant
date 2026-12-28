@@ -59,7 +59,7 @@ internal object CoachEngine {
             if(time<=0||time<now-90*DAY)continue
             for(q in a.optJSONObject("scoreSummary")?.items("questionResults").orEmpty()){
                 val qScope=scopeForId(q.text("sourcePaperId"))?:scopeForAttempt(a)
-                if(qScope!=region||!q.optBoolean("isAnswered")||q.optBoolean("isDisputed")||
+                if(qScope!=region||!q.optBoolean("isAnswered")||q.optBoolean("isDisputed")||q.optBoolean("isAssisted")||
                     answer(q.text("correctAnswer")).isBlank()||answer(q.text("userAnswer")).isBlank())continue
                 val uid=q.text("uid").ifBlank{a.text("paperId")+"::"+q.text("qid")}
                 if(uid.isNotBlank())rows.putIfAbsent(uid,q)

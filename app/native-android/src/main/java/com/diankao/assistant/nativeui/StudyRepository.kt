@@ -37,7 +37,7 @@ internal class StudyRepository(private val context:Context){
         json("attempts" to db.all("attempts").map{a->a.copyJson().apply{
             val score=optJSONObject("scoreSummary");put("answeredCount",score?.optInt("answeredCount")?: (optJSONObject("answers")?.length()?:optJSONObject("shenlunAnswers")?.length()?:0))
         }}.array(),"custom" to db.all("customPapers").map{p->json("id" to p.text("id"),"title" to p.text("title"),"shortTitle" to p.text("shortTitle"),"subject" to p.text("subject"),"province" to p.text("province"),"year" to p.opt("year"),"questionCount" to p.items(if(p.text("subject")=="shenlun")"tasks" else "questions").size)}.array(),
-        "wrong" to db.all("wrongBook").array(),"dailyGoal" to (db.get("settings","app_settings")?.optJSONObject("ui")?.optInt("dailyGoal",20)?:20),"backend" to "sqlite")
+        "wrong" to db.all("wrongBook").array(),"sprints" to db.all("sprints").let{rows->(rows.filter{it.text("status")=="active"}+rows.filter{it.text("status")!="active"}.take(30)).array()},"dailyGoal" to (db.get("settings","app_settings")?.optJSONObject("ui")?.optInt("dailyGoal",20)?:20),"backend" to "sqlite")
     }
     suspend fun draft(id:String)=withContext(Dispatchers.IO){db.all("attempts").firstOrNull{it.text("paperId")==id&&it.text("status")=="draft"}?:JSONObject()}
     suspend fun attempt(id:String)=withContext(Dispatchers.IO){db.get("attempts",id)?:JSONObject()}
@@ -87,6 +87,26 @@ internal class StudyRepository(private val context:Context){
             val original=q.text("sourceQid").ifBlank{qid}
             val wid="$source::$original"
             db.get("wrongBook",wid)?.let{row->db.put("wrongBook",wid,row.put("lastWrongReason",reason).put("updatedAt",System.currentTimeMillis()))}
+        }
+    }
+    suspend fun startSprint(region:String,minutes:Int):JSONObject=withContext(Dispatchers.IO){
+        db.transaction{
+            val existing=db.all("sprints").firstOrNull{it.text("region")==region&&it.text("status")=="active"}
+            existing?:SprintEngine.create(region,minutes,CoachEngine.dueRecords(db.all("wrongBook"),region,System.currentTimeMillis()).isNotEmpty())
+                .also{db.put("sprints",it.text("id"),it)}
+        }
+    }
+    suspend fun finishSprint(id:String)=withContext(Dispatchers.IO){
+        db.transaction {
+            val p=db.get("sprints",id)?:error("找不到冲刺")
+            val finished=SprintEngine.finish(p,db.all("attempts"))
+            db.put("sprints",id,finished);finished
+        }
+    }
+    suspend fun endSprint(id:String)=withContext(Dispatchers.IO){
+        db.transaction{
+            val p=db.get("sprints",id)?:error("找不到冲刺")
+            if(p.text("status")=="active")db.put("sprints",id,p.put("status","ended").put("updatedAt",System.currentTimeMillis()))
         }
     }
     suspend fun markWrong(id:String,mastered:Boolean)=withContext(Dispatchers.IO){
@@ -159,13 +179,13 @@ internal class StudyRepository(private val context:Context){
         if(!includeKey)s.optJSONObject("byok")?.put("apiKey","")
         s.remove("sync")
         json("schemaVersion" to "1.0","app" to "diankao-exam-platform","apiKeyRedacted" to (!includeKey&&hasKey),
-            "data" to json("customPapers" to db.all("customPapers").array(),"attempts" to db.all("attempts").array(),"wrongBook" to db.all("wrongBook").array(),"settings" to s,"sessions" to db.all("sessions").array(),"sketches" to db.all("sketches").array()))
+            "data" to json("customPapers" to db.all("customPapers").array(),"attempts" to db.all("attempts").array(),"wrongBook" to db.all("wrongBook").array(),"settings" to s,"sessions" to db.all("sessions").array(),"sketches" to db.all("sketches").array(),"sprints" to db.all("sprints").array()))
     }
     suspend fun importBackup(payload:JSONObject)=withContext(Dispatchers.IO){
         val data=payload.optJSONObject("data")?:error("备份格式无效：缺少 data 节点")
         var count=0
         db.transaction {
-            for(bucket in listOf("customPapers","attempts","wrongBook","sessions","sketches")){
+            for(bucket in listOf("customPapers","attempts","wrongBook","sessions","sketches","sprints")){
                 for(row in data.items(bucket)){
                     val id=row.text("id");if(id.isBlank())continue
                     val previous=db.get(bucket,id);if(previous!=null&&stamp(previous)>stamp(row))continue

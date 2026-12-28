@@ -19,11 +19,11 @@ class CoachEngineTest {
     }
     @Test fun distinctRecentEvidenceExcludesUnansweredDisputesAndOtherRegions(){
         val old=attempt("yn-2024-xingce-general",now-day,listOf(q("one",false)))
-        val fresh=attempt("yn-2024-xingce-general",now,listOf(q("one",true),q("two",false,true),q("three",false).put("isAnswered",false)))
+        val fresh=attempt("yn-2024-xingce-general",now,listOf(q("one",true),q("two",false,true),q("three",false).put("isAnswered",false),q("helped",true).put("isAssisted",true)))
         val other=attempt("gk-2024-xingce-general",now,listOf(q("four",false)))
         val p=CoachEngine.plan(listOf(old,fresh,other),emptyList(),bank,"yn",now,20)
         assertEquals(1,p.modules.first().attempted);assertEquals(100,p.modules.first().percent)
-        assertEquals(2,p.todayCount);assertEquals(2,p.streak)
+        assertEquals(3,p.todayCount);assertEquals(2,p.streak)
     }
     @Test fun weakModuleAfterBaseline(){
         val rows=(1..8).map{q("a$it",true)}+(1..8).map{q("b$it",it<=3,section="判断推理")}

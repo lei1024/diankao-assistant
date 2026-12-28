@@ -15,6 +15,13 @@ class NativeDomainTest {
         assertEquals(100.0,r.getJSONObject("scoreRange").optDouble("maxScore"),0.01)
         assertEquals(40.0,r.getJSONObject("scoreRange").optDouble("minScore"),0.01)
     }
+    @Test fun confidenceAndHelpDoNotChangeExamScore(){
+        val paper=json("id" to "p","totalScore" to 100,"questions" to listOf(q(1,"A"),q(2,"B"),q(3,"A")).array())
+        val a=json("answers" to json("1" to "A","2" to "C","3" to "A"),"confidence" to json("1" to "guess","2" to "sure","3" to "sure"),"hintUsed" to json("3" to true))
+        val r=NativeScore.analyze(paper,a)
+        assertEquals(2,r.optInt("correctCount"));assertTrue(uncertain(a,"1"));assertTrue(uncertain(a,"3"));assertFalse(uncertain(a,"2"))
+        val c=r.getJSONObject("calibration");assertEquals(2,c.optInt("tagged"));assertEquals(1,c.optInt("guessCorrect"));assertEquals(1,c.optInt("sureWrong"));assertEquals(1,c.optInt("assisted"))
+    }
     @Test fun materialGroupsAreNotCut(){
         val bank=json("id" to "s","name" to "资料","questions" to listOf(q(1,"A",mid="m"),q(2,"B",mid="m"),q(3,"C",mid="m"),q(4,"D")).array(),
             "materials" to json("m" to json("id" to "m","html" to "Data")))
