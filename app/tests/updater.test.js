@@ -65,7 +65,7 @@ test('buildDownloadPageUrl 生成下载中心地址并支持兜底', () => {
   );
   assert.equal(
     buildDownloadPageUrl('invalid'),
-    'https://github.com/1Mengjin/minkao-assistant/releases/latest'
+    'https://github.com/lei1024/diankao-assistant/releases/latest'
   );
 });
 

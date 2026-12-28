@@ -29,7 +29,7 @@ function formatQuestionSource(q) {
   if (!q) return '';
   const base =
     q.sourceShortTitle ||
-    (q.year ? `${q.year} 福建行测` : '') ||
+    (q.year ? `${q.year} 行测` : '') ||
     q.sourcePaperTitle ||
     '';
   const qidText = q.sourceQid !== undefined && q.sourceQid !== null && q.sourceQid !== '' ? `第${q.sourceQid}题` : '';
@@ -556,7 +556,7 @@ export function XingcePracticeView({
                   className={`btn ${isTopicMode ? 'btn-secondary' : 'btn-primary'}`}
                   onClick={() => onJumpToKaoqing({ xingceScore: analysis.weightedScore })}
                 >
-                  去福建考情定位选岗
+                  去云南考情对照合格线
                   <IconArrowRight size={15} />
                 </button>
               </div>

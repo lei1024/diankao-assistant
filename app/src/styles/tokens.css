@@ -2,17 +2,17 @@
 
 :root {
   /* 1. 中性色阶（温润宣纸 + 石板墨色） */
-  --bg-canvas: #FAF9F6;
+  --bg-canvas: #F7F8F3;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3F1EC;
-  --bg-muted: #EAE7DF;
+  --bg-subtle: #EEF3EB;
+  --bg-muted: #E1EAE2;
   --bg-elevated: #FFFFFF;
 
   --text-primary: #181A1F;
   --text-secondary: #525866;
   --text-tertiary: #7E8492;
   --text-muted: var(--text-tertiary);
-  --text-inverse: #FAF9F6;
+  --text-inverse: #F7F8F3;
 
   /* 1px 精细边框系统 */
   --border-subtle: rgba(24, 26, 31, 0.08);
@@ -20,11 +20,11 @@
   --border-strong: rgba(24, 26, 31, 0.22);
 
   /* 2. 品牌主色（沉稳青黛） */
-  --color-primary: #1F4E5F;
-  --color-primary-hover: #183E4C;
-  --color-primary-active: #122F3A;
-  --color-primary-soft: rgba(31, 78, 95, 0.08);
-  --color-primary-border: rgba(31, 78, 95, 0.28);
+  --color-primary: #235B51;
+  --color-primary-hover: #194A42;
+  --color-primary-active: #12372F;
+  --color-primary-soft: rgba(35, 91, 81, 0.08);
+  --color-primary-border: rgba(35, 91, 81, 0.28);
 
   --accent: var(--color-primary);
   --accent-hover: var(--color-primary-hover);

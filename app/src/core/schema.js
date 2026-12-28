@@ -448,7 +448,8 @@ function validateShenlunPaper(paper, errors, warnings) {
     }
 
     if (typeof t.score !== 'number' || !Number.isFinite(t.score) || t.score <= 0) {
-      errors.push(`申论题目 "${t.title || t.id || i + 1}" 缺少有效的正数满分值 score`);
+      if (t.score === 0 && t.scoreUnverified === true) warnings.push(`申论题目 "${t.title || t.id || i + 1}" 来源未注明分值，仅供不计分练习`);
+      else errors.push(`申论题目 "${t.title || t.id || i + 1}" 缺少有效的正数满分值 score`);
     } else {
       totalTaskScore += t.score;
     }

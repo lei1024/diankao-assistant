@@ -27,7 +27,7 @@ function makePaper(id = 'paper-sync-1') {
   };
 }
 
-/** 模拟 Tauri 后端：按目录保存 minkao_backup.json 内容 */
+/** 模拟 Tauri 后端：按目录保存 diankao_backup.json 内容 */
 function makeFakeTauri({ pickedDir = null } = {}) {
   const files = new Map();
   const writes = [];
@@ -263,7 +263,7 @@ test('桌面端：关闭自动落盘后数据变更不再写文件', async () =>
 test('浏览器端：绑定新文件立即写入、变更自动写回，解除绑定后停止写入', async () => {
   const storage = createStorage({ forceMemory: true });
   await storage.saveCustomPaper(makePaper());
-  const handle = makeFakeHandle('minkao_backup.json');
+  const handle = makeFakeHandle('diankao_backup.json');
   let saved = null;
 
   const sync = createLocalFileSync({
@@ -284,7 +284,7 @@ test('浏览器端：绑定新文件立即写入、变更自动写回，解除�
 
   const res = await sync.bindWebNewFile();
   assert.equal(res.ok, true);
-  assert.equal(sync.getState().fileName, 'minkao_backup.json');
+  assert.equal(sync.getState().fileName, 'diankao_backup.json');
   assert.equal(JSON.parse(handle.content).data.customPapers.length, 1);
 
   const writesBefore = handle.writes;

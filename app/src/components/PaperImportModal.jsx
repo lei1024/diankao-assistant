@@ -8,7 +8,7 @@ import {
 import { Modal, SegmentedTabs } from './UI.jsx';
 import { IconAlert, IconCheck, IconFile, IconUpload } from './Icons.jsx';
 
-const SAMPLE_XINGCE_TEXT = `2026年福建省考行测自测模拟卷
+const SAMPLE_XINGCE_TEXT = `2026年云南省考行测自测模拟卷
 第一部分 政治理论
 1. 新质生产力是以科技创新为主导、实现关键性颠覆性技术突破而产生的生产力。下列关于新质生产力的表述，最准确的是：
 A. 仅存在于互联网和人工智能领域
@@ -16,8 +16,8 @@ B. 以全要素生产率大幅提升为核心标志
 C. 意味着全面放弃传统制造业
 D. 主要依靠资源要素规模扩张驱动
 
-2. 福建省深化拓展“深学争优、敢为争先、实干争效”行动，其核心导向是：
-A. 推动高质量发展与抓落实见实效
+2. 推进基层治理中跨部门协同，下列做法更有助于提升公共服务质量的是：
+A. 明确协同职责并检验服务成效
 B. 单纯压缩基层常规工作时长
 C. 取消跨部门协同考核机制
 D. 减少实体经济政策扶持力度
@@ -36,6 +36,7 @@ export function PaperImportModal({ open, onClose, onSavePaper }) {
   const [rawText, setRawText] = useState('');
   const [subjectHint, setSubjectHint] = useState('auto');
   const [customTitle, setCustomTitle] = useState('');
+  const [province, setProvince] = useState('云南');
   const [dragOver, setDragOver] = useState(false);
   const [fileHint, setFileHint] = useState('');
   const [parsedState, setParsedState] = useState(null);
@@ -54,6 +55,7 @@ export function PaperImportModal({ open, onClose, onSavePaper }) {
     const timer = setTimeout(() => {
       const res = parseRawPaper(rawText, {
         subject: subjectHint,
+        province,
         title: customTitle.trim() || undefined,
       });
       setParsedState(res);
@@ -62,7 +64,7 @@ export function PaperImportModal({ open, onClose, onSavePaper }) {
       }
     }, 180);
     return () => clearTimeout(timer);
-  }, [rawText, subjectHint]);
+  }, [rawText, subjectHint, province]);
 
   const handleReset = () => {
     setRawText('');
@@ -163,6 +165,7 @@ export function PaperImportModal({ open, onClose, onSavePaper }) {
       const paperToSave = {
         ...parsedState.paper,
         title: customTitle.trim() || parsedState.paper.title || '自定义导入试卷',
+        province,
       };
       await onSavePaper(paperToSave, { startImmediately });
       handleReset();
@@ -294,7 +297,7 @@ export function PaperImportModal({ open, onClose, onSavePaper }) {
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => {
-                setCustomTitle('2026年福建省考行测自测模拟卷');
+                setCustomTitle('2026年云南省考行测自测模拟卷');
                 setRawText(SAMPLE_XINGCE_TEXT);
                 setFileHint('已填入示例试卷，可直接体验解析与在线修补');
               }}
@@ -318,6 +321,7 @@ export function PaperImportModal({ open, onClose, onSavePaper }) {
           </div>
         )}
 
+        <label className="field"><span className="field-label">试卷来源地区</span><select className="select" value={province} onChange={e=>setProvince(e.target.value)}><option>云南</option><option>国考</option><option>其他</option></select></label>
         {/* 试卷标题与科目模式 */}
         <div className="grid-2">
           <div className="field">

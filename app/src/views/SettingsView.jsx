@@ -29,7 +29,7 @@ import {
   IconUpload,
 } from '../components/Icons.jsx';
 
-const FUJIAN_CITIES = ['全部', '省直', '福州', '厦门', '泉州', '漳州', '莆田', '龙岩', '三明', '南平', '宁德', '平潭'];
+import { YUNNAN_CITIES } from '../core/regions.js';
 
 export function SettingsView({
   settings,
@@ -117,7 +117,7 @@ export function SettingsView({
     const backup = await onExportBackup({ includeApiKey: includeKeyInExport });
     const stamp = new Date().toISOString().slice(0, 10);
     downloadTextFile(
-      `闽考小助手_数据备份_${stamp}.json`,
+      `滇考小助手_数据备份_${stamp}.json`,
       JSON.stringify(backup, null, 2),
       'application/json;charset=utf-8'
     );
@@ -180,7 +180,7 @@ export function SettingsView({
     needs_permission: '需要先授权读写该文件',
     permission_denied: '未获得文件读写授权',
     invalid_json: '文件不是有效的 JSON',
-    invalid_format: '文件不是闽考小助手备份格式',
+    invalid_format: '文件不是滇考小助手备份格式',
     empty_file: '文件内容为空',
   };
   const formatSyncTime = (ts) =>
@@ -557,7 +557,7 @@ export function SettingsView({
               value={ui.targetCity || '全部'}
               onChange={(e) => onUpdateSettings({ ui: { targetCity: e.target.value } })}
             >
-              {FUJIAN_CITIES.map((c) => (
+              {YUNNAN_CITIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -1109,7 +1109,7 @@ export function SettingsView({
         }
       >
         <p style={{ fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.7 }}>
-          此操作将清空所有自导试卷、历次交卷记录、自动错题本及 BYOK 设置（内置 2008–2026 福建历年真题库与考情库不受影响）。建议先点击「导出全量 JSON 备份」。
+          此操作将清空所有自导试卷、历次交卷记录、自动错题本及 BYOK 设置（内置题库与考情资料不受影响）。建议先点击「导出全量 JSON 备份」。
         </p>
       </Modal>
 

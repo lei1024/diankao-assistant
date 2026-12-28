@@ -26,3 +26,8 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+
+# Personal question data; do not commit or publish.
+app/public/study-data/
+.study-source/
+private-build/

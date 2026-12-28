@@ -811,9 +811,7 @@ function parseXingceText(text, options = {}) {
   let autoAssignedSections = false;
   if (sections.length === 0 && questions.length > 0) {
     autoAssignedSections = true;
-    if (questions.length === 120) {
-      sections = DEFAULT_FJ_SECTIONS.map((s) => ({ ...s }));
-    } else {
+    {
       const firstId = questions[0].id;
       const lastId = questions[questions.length - 1].id;
       sections = [
@@ -864,9 +862,7 @@ function parseXingceText(text, options = {}) {
             severity: 'warn',
             qid: null,
             message:
-              questions.length === 120
-                ? '未检测到显式模块标题，已按福建省考 120 题六模块结构自动归类'
-                : '未检测到显式模块标题，已归为单一综合模块',
+              '未检测到显式模块标题，已归为单一综合模块；请勿将题号自动推断为官方模块顺序',
           },
         ]
       : [],

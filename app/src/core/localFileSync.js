@@ -1,14 +1,14 @@
 /**
  * 省考刷题平台 - 本地文件自动落盘同步引擎
- * - Windows 桌面端（Tauri 2）：自动将全量存档镜像写入本地 minkao_backup.json（默认应用数据目录，可自选文件夹/网盘目录）
+ * - Windows 桌面端（Tauri 2）：自动将全量存档镜像写入本地 diankao_backup.json（默认应用数据目录，可自选文件夹/网盘目录）
  * - 浏览器端（Chrome / Edge，File System Access API）：绑定一个本地 .json 文件，授权后自动写回
  * - 两端共用同一份全量备份 JSON 格式（与「设置 → 导出全量 JSON 备份」完全一致）
  * - 全部外部能力（Tauri invoke / 对话框 / 文件选择器 / 句柄存储）均可注入，便于 Node 单元测试
  */
 
-export const BACKUP_FILE_NAME = 'minkao_backup.json';
-export const DESKTOP_SYNC_DIR_KEY = 'minkao_desktop_sync_dir';
-export const WEB_HANDLE_DB_NAME = 'fj_exam_file_handles_db';
+export const BACKUP_FILE_NAME = 'diankao_backup.json';
+export const DESKTOP_SYNC_DIR_KEY = 'diankao_desktop_sync_dir';
+export const WEB_HANDLE_DB_NAME = 'diankao_exam_file_handles_db';
 export const WEB_HANDLE_STORE = 'handles';
 export const WEB_HANDLE_KEY = 'primary_backup_file';
 
@@ -174,7 +174,7 @@ export async function writeWebFileHandleText(handle, content) {
 
 const WEB_PICKER_TYPES = [
   {
-    description: '闽考小助手备份文件',
+    description: '滇考小助手备份文件',
     accept: { 'application/json': ['.json'] },
   },
 ];

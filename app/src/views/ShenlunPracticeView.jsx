@@ -234,6 +234,7 @@ export function ShenlunPracticeView({
     const map = {};
     let total = 0;
     for (const t of tasks) {
+      if (!(Number(t.score) > 0)) { map[t.id] = null; continue; }
       const ai = aiGrades[t.id];
       if (ai && typeof ai.totalScore === 'number') {
         map[t.id] = ai.totalScore;
@@ -397,6 +398,7 @@ export function ShenlunPracticeView({
 
   const handleRunAIGrading = async () => {
     if (!activeTask || aiState.loading) return;
+    if (!(Number(activeTask.score) > 0)) { onNotify?.('原资料未注明分值，仅供自评练习，不生成 AI 分数。', 'info'); return; }
     if (!currentAnswerText.trim()) {
       onNotify?.('请先在作答框写下本题答案，再调用 AI 批改', 'error');
       return;
@@ -656,7 +658,7 @@ export function ShenlunPracticeView({
                     setAiState({ loading: false, streamText: '', error: null });
                   }}
                 >
-                  {t.label || `第${idx + 1}题`}（{t.score}分）
+                  {t.label || `第${idx + 1}题`}（{Number(t.score) > 0 ? t.score + "分" : "未注明分值"}）
                 </button>
               ))}
             </div>
@@ -684,7 +686,7 @@ export function ShenlunPracticeView({
                       )}
                     </div>
                     <strong className="tabular" style={{ fontSize: 13.5, color: 'var(--color-primary)' }}>
-                      满分 {activeTask.score} 分
+                      {Number(activeTask.score) > 0 ? "满分 " + activeTask.score + " 分" : "未注明分值 · 不计分"}
                     </strong>
                   </div>
                   <p style={{ fontSize: 14.5, fontWeight: 550, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
@@ -827,7 +829,7 @@ export function ShenlunPracticeView({
                           ① 离线采分点自评核分
                         </h3>
                         <span className="badge badge-success tabular">
-                          本题估分 {taskScores.map[activeTask.id] || 0} / {activeTask.score}
+                          {Number(activeTask.score) > 0 ? `本题估分 ${taskScores.map[activeTask.id] || 0} / ${activeTask.score}` : "本题来源未注明分值"}
                         </span>
                       </div>
 
@@ -840,7 +842,8 @@ export function ShenlunPracticeView({
                             <input
                               type="number"
                               min={0}
-                              max={activeTask.score || 100}
+                              max={activeTask.score || 0}
+                              disabled={!(Number(activeTask.score) > 0)}
                               step={0.5}
                               className="input tabular"
                               style={{ width: 92, padding: '6px 10px' }}

@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
 import './styles/practice.css';
+import './styles/dian.css';
 import App from './App.jsx';
 
 const rootEl = document.getElementById('root');

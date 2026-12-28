@@ -5,8 +5,8 @@
  * - 支持注入 fetchImpl 以便 Node 单元测试
  */
 
-export const DEFAULT_REPO = '1Mengjin/minkao-assistant';
-export const DISMISSED_UPDATE_KEY = 'minkao_dismissed_update_tag';
+export const DEFAULT_REPO = 'lei1024/diankao-assistant';
+export const DISMISSED_UPDATE_KEY = 'diankao_dismissed_update_tag';
 
 let cachedTauriFetch = null;
 
@@ -42,7 +42,7 @@ export function getClientRuntime() {
 }
 
 export function getClientRuntimeLabel(runtime = getClientRuntime()) {
-  if (runtime === 'tauri-windows') return 'Windows 桌面端';
+  if (runtime === 'tauri-windows') return '桌面端';
   if (runtime === 'capacitor-android') return 'Android 手机端';
   return '网页版 / PWA';
 }
@@ -151,7 +151,7 @@ export function summarizeReleaseNotes(body, maxLines = 6) {
     .map((line) => line.trim())
     .filter((line) => {
       if (!line) return false;
-      if (/^#{1,6}\s*(SHA-256|安装包说明|推荐使用方式|闽考小助手)/i.test(line)) return false;
+      if (/^#{1,6}\s*(SHA-256|安装包说明|推荐使用方式|[闽滇]考小助手)/i.test(line)) return false;
       if (/^[-*]\s*\*\*?(全端下载页|免安装网页版)/i.test(line)) return false;
       if (/^[-*]\s*`?\*-[^`]+`?[:：]/.test(line)) return false;
       return true;

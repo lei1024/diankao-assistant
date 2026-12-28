@@ -117,7 +117,7 @@ export function ReviewView({
             className="btn btn-secondary btn-sm"
             onClick={() => onJumpToKaoqing({ xingceScore: latestXingce.totalScore })}
           >
-            用最近行测分对照福建考情
+            用最近行测分对照云南考情
             <IconArrowRight size={14} />
           </button>
         )}
@@ -158,7 +158,7 @@ export function ReviewView({
         <EmptyState
           icon={<IconBook size={20} />}
           title="还没有已交卷的作答记录"
-          description="先完成一套福建历年行测真题或题型乱序专项训练，系统会自动绘制你的提分曲线与六大模块薄弱分布。"
+          description="先完成一套行测真题或题型乱序专项训练，系统会自动绘制你的提分曲线与六大模块薄弱分布。"
           action={
             <button type="button" className="btn btn-primary" onClick={onGoPractice}>
               去题库开始刷题

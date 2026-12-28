@@ -7,7 +7,7 @@ import { DEFAULT_FJ_SECTIONS, normalizeAnswer } from './schema.js';
 import { shuffleArray } from './training.js';
 
 const DB_VERSION = 1;
-const DEFAULT_DB_NAME = 'fj_exam_platform_db';
+const DEFAULT_DB_NAME = 'diankao_exam_platform_db';
 const STORE_NAMES = Object.freeze(['customPapers', 'attempts', 'wrongBook', 'settings']);
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   ui: {
     fontSize: 'md', // 'sm' | 'md' | 'lg'
     showTimer: false, // 默认静默计时，保持界面克制
-    targetCity: '福州',
+    targetCity: '红河',
     targetScore: 140,
     targetScore200: 140,
     scoreScale: 200, // 200 | 100
@@ -994,7 +994,7 @@ export function createStorage(options = {}) {
 
     return {
       schemaVersion: '1.0',
-      app: 'fj-exam-platform',
+      app: 'diankao-exam-platform',
       exportedAt: new Date().toISOString(),
       apiKeyRedacted,
       data: {

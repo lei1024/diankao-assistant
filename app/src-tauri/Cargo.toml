@@ -1,8 +1,8 @@
 [package]
-name = "minkao-assistant"
+name = "diankao-assistant"
 version = "1.3.0"
-description = "闽考小助手 - 福建省考行测与申论沉浸刷题与考情分析桌面端"
-authors = ["MinKao Assistant"]
+description = "滇考小助手 - 云南省考与国考行测与申论沉浸刷题与考情分析桌面端"
+authors = ["MinKao Assistant contributors", "DianKao personal fork"]
 edition = "2021"
 
 [lib]

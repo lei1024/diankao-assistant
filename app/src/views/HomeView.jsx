@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { REGIONS } from '../core/regions.js';
 import { DEFAULT_FJ_SECTIONS } from '../core/schema.js';
 import {
   EmptyState,
@@ -22,10 +23,10 @@ import {
 
 const EXAM_TYPE_FILTERS = [
   { value: 'all', label: '全部卷别' },
-  { value: 'tongkao', label: '统考' },
+  { value: 'tongkao', label: '统考 / 联考参考' },
   { value: 'tongyong', label: '通用卷' },
-  { value: 'shengshi', label: '省市卷' },
-  { value: 'xianxiang', label: '县乡与县级' },
+  { value: 'shengshi', label: '省州（市）级 / 副省级' },
+  { value: 'xianxiang', label: '县乡 / 县级 / 地市级' },
   { value: 'xiangzhen', label: '乡镇卷' },
   { value: 'zhifa', label: '行政执法' },
   { value: 'xuandiaosheng', label: '选调生' },
@@ -55,7 +56,7 @@ function matchesExamTypeFilter(paper, filterVal) {
     case 'tongkao':
       return (
         et === '统考' ||
-        et.startsWith('联考') ||
+        et.includes('联考') ||
         et === '春季' ||
         et === '上半年' ||
         (!et && (title.includes('统考') || title.includes('联考')))
@@ -63,9 +64,9 @@ function matchesExamTypeFilter(paper, filterVal) {
     case 'tongyong':
       return et === '通用卷' || title.includes('通用卷');
     case 'shengshi':
-      return et === '省市卷' || title.includes('省市卷');
+      return /省市|省州|副省/.test(et + title);
     case 'xianxiang':
-      return et === '县乡卷' || et === '县级卷' || title.includes('县乡') || title.includes('县级');
+      return /县乡|县级|地市/.test(et + title);
     case 'xiangzhen':
       return et === '乡镇卷' || title.includes('乡镇卷');
     case 'zhifa':
@@ -78,6 +79,7 @@ function matchesExamTypeFilter(paper, filterVal) {
 }
 
 export function HomeView({
+  sourceScope, onSourceScope,
   builtInPapers,
   customPapers,
   attempts,
@@ -112,8 +114,8 @@ export function HomeView({
     return DEFAULT_FJ_SECTIONS.map((s) => ({
       id: s.id,
       name: s.name,
-      totalQuestions: s.count,
-      yearRange: [2026, 2026],
+      totalQuestions: 0,
+      yearRange: [],
       subTypes: [],
       materialGroupCount: 0,
     }));
@@ -125,6 +127,9 @@ export function HomeView({
   const [topicYearRange, setTopicYearRange] = useState('all');
   const [topicCount, setTopicCount] = useState(20);
   const [prioritizeUnseen, setPrioritizeUnseen] = useState(true);
+  const [showCoverage, setShowCoverage] = useState(false);
+  const [showTopicTags, setShowTopicTags] = useState(false);
+  useEffect(() => { setSelectedSubType('all'); setSubjectFilter('all'); setYearFilter('all'); setExamTypeFilter('all'); setKeyword(''); }, [sourceScope]);
 
   // 若默认 sec5 不存在则回退第一个模块
   useEffect(() => {
@@ -146,6 +151,7 @@ export function HomeView({
   const handleSelectModule = (modId) => {
     setSelectedModuleId(modId);
     setSelectedSubType('all');
+    setShowTopicTags(false);
     if (modId === 'sec6' && !MATERIAL_COUNTS.includes(topicCount)) {
       setTopicCount(15);
     }
@@ -280,7 +286,8 @@ export function HomeView({
     };
   }, [latestDraft]);
 
-  const activeSubTypes = Array.isArray(activeModule?.subTypes) ? activeModule.subTypes : [];
+  const activeSubTypes = Array.isArray(activeModule?.subTypes) ? [...activeModule.subTypes].sort((a,b)=>b.count-a.count) : [];
+  const coverage = ['xingce','shenlun'].map(subject=>{ const rows=builtInPapers.filter(p=>p.subject===subject); const years=new Set(rows.map(p=>Number(p.year))); return {subject, count: rows.length, actualYears: [...years].sort((a,b)=>a-b), missing: Array.from({length:19},(_,i)=>2008+i).filter(y=>!years.has(y))}; });
   const bankYearSpan =
     Array.isArray(banksIndex?.yearRange) && banksIndex.yearRange.length === 2
       ? `${banksIndex.yearRange[0]}–${banksIndex.yearRange[1]}`
@@ -290,6 +297,7 @@ export function HomeView({
     if (!activeModule || startingTopic) return;
     onStartTopicPractice({
       sectionId: activeModule.id,
+      sourceScope,
       sectionName: activeModule.name,
       subType: selectedSubType,
       yearRange: topicYearRange,
@@ -324,10 +332,11 @@ export function HomeView({
               {paper.examType && <span className="badge badge-neutral">{paper.examType}</span>}
               {paper.year && (
                 <span className="badge badge-neutral tabular">
-                  {paper.province || '福建'} {paper.year}
+                  {paper.province || '自定义'} {paper.year}
                 </span>
               )}
               {paper.isCustom && <span className="badge badge-warn">自导试卷</span>}
+              {!paper.isCustom && <span className="badge badge-neutral">回忆整理 · 非官方发布</span>}
             </div>
             {paper.isCustom && (
               <button
@@ -369,7 +378,7 @@ export function HomeView({
             style={{ fontSize: 12, color: 'var(--text-secondary)', gap: 6 }}
           >
             <span>
-              {paper.questionCount || (isXingce ? 120 : 4)} {isXingce ? '道选择题' : '道大题'}
+              {paper.questionCount ?? 0} {isXingce ? '道选择题' : '道大题'}
             </span>
             <span>·</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -418,7 +427,7 @@ export function HomeView({
         <div>
           <h1 className="page-title">题库与沉浸刷题</h1>
           <p className="page-subtitle">
-            内置 {earliestYear}–{latestYear} 福建省考历年真题库（{(builtInPapers || []).length || 50} 套）与跨年题型乱序专项，答题过程零干扰静默记录
+            云南省考与国考分库训练 · 错题自动归档 · 本地记录
           </p>
         </div>
         <div className="row-wrap">
@@ -429,6 +438,13 @@ export function HomeView({
         </div>
       </div>
 
+      <section className="dian-hero" aria-label="云南主题欢迎卡"><div className="dian-hero-copy"><p className="dian-eyebrow">DIAN · 云岭自习室</p><h2>山水之间，<br/> 每天进一步。</h2><p>选定考区，从一道题开始。<br/>不需要追求题量，稳稳积累。</p></div><img src="./diankao-landscape.svg" alt="滇池海鸥、群山与亚洲象" /></section>
+      <div className="dian-source"><strong>选择题库</strong><SegmentedTabs ariaLabel="选择考试题库" value={sourceScope} onChange={onSourceScope} options={REGIONS.map(r=>({value:r.id,label:r.label}))}/><span className="field-hint">{builtInPapers.length} 套内置 · {customPapers.length} 套自导</span></div>
+      <div className="card card-compact stack-sm">
+        <div className="row-between"><span><strong>题库覆盖</strong> <span className="field-hint">2008–2026 · 回忆整理版，非官方原卷</span></span><button type="button" className="btn btn-ghost btn-sm" aria-expanded={showCoverage} onClick={()=>setShowCoverage(x=>!x)}>{showCoverage?'收起':'查看详情'}</button></div>
+        <div className="row-wrap">{coverage.map(c=><span key={c.subject} className="badge badge-neutral">{c.subject==='xingce'?'行测':'申论'} {c.count} 套 · {c.actualYears.length}/19 年有资料</span>)}</div>
+        {showCoverage&&<div className="stack-sm">{coverage.map(c=><div key={c.subject} className="card-subtle"><strong>{c.subject==='xingce'?'行测':'申论'}</strong><p className="field-hint">{c.missing.length?'未收录年份：'+c.missing.join('、'):'各年份均有收录；不代表每一种卷别或每道题完整。'}</p></div>)}<p className="field-hint">已收录的跨省联考参考题均保留来源文字；与独立核验的云南卷不等同。题面或答案缺失题不纳入自动计分。</p></div>}
+      </div>
       {/* 续做快捷入口条 */}
       {draftSummary && (
         <div
@@ -470,7 +486,7 @@ export function HomeView({
               题型专项与乱序训练
             </h2>
             <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-              聚合 {bankYearSpan} 福建行测真题，按模块与细分题型随机抽题，交卷自动归档错题本
+              {sourceScope === 'yn' ? '云南省考' : '国考'} · 按模块抽题，资料分析按整组材料训练
             </p>
           </div>
           {banksIndex?.totalQuestions ? (
@@ -531,7 +547,7 @@ export function HomeView({
                   >
                     全部（{activeModule?.totalQuestions || 0}）
                   </button>
-                  {activeSubTypes.map((st) => (
+                  {(showTopicTags ? activeSubTypes : activeSubTypes.slice(0,10)).map((st) => (
                     <button
                       key={st.name}
                       type="button"
@@ -541,6 +557,7 @@ export function HomeView({
                       {st.name}（{st.count}）
                     </button>
                   ))}
+                  {activeSubTypes.length > 10 && <button className="chip" type="button" onClick={()=>setShowTopicTags(x=>!x)}>{showTopicTags?'收起':'更多考点（'+(activeSubTypes.length-10)+'）'}</button>}
                 </div>
               </div>
             )}
@@ -619,7 +636,7 @@ export function HomeView({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={banksLoading || startingTopic || !activeModule}
+                disabled={banksLoading || startingTopic || !activeModule || !activeModule.totalQuestions}
                 onClick={handleLaunchTopic}
               >
                 {startingTopic ? <span className="spinner" /> : <IconShuffle size={15} />}
@@ -630,16 +647,16 @@ export function HomeView({
         )}
       </section>
 
-      {/* 50 套福建省考历年真题库 */}
+      {/* 当前地区试卷库 */}
       <section className="stack-md" aria-label="历年真题套卷库">
         <div className="row-between" style={{ flexWrap: 'wrap' }}>
           <div>
             <h2 style={{ fontSize: 16.5, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 8 }}>
               <IconLayers size={16} />
-              福建省考历年真题套卷
+              {sourceScope === 'yn' ? '云南省考' : '国家公务员考试'} · 试卷库
             </h2>
             <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-              全真计时模考，支持按科目、年份、卷别与关键词快速定位
+              按来源、年份和卷别查找 · 缺题或无答案以实际收录为准
             </p>
           </div>
           <span className="badge badge-neutral tabular">

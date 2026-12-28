@@ -1,13 +1,13 @@
 {
-  "name": "闽考小助手 · 福建省考刷题与考情平台",
-  "short_name": "闽考小助手",
-  "description": "克制极简的福建省考行测与申论沉浸刷题、自动评分与真实考情选岗平台",
+  "name": "滇考小助手 · 云南省考与国考刷题与考情平台",
+  "short_name": "滇考小助手",
+  "description": "克制极简的云南省考与国考行测与申论沉浸刷题、自动评分与历史考情参考平台",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FAF9F6",
-  "theme_color": "#1F4E5F",
+  "theme_color": "#235B51",
   "lang": "zh-CN",
   "icons": [
     {

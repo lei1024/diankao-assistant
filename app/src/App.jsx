@@ -30,6 +30,7 @@ import {
   getDismissedUpdateTag,
   setDismissedUpdateTag,
 } from './core/updater.js';
+import { REGIONS, regionOf } from './core/regions.js';
 import { HomeView } from './views/HomeView.jsx';
 import { XingcePracticeView } from './views/XingcePracticeView.jsx';
 import { ShenlunPracticeView } from './views/ShenlunPracticeView.jsx';
@@ -49,7 +50,7 @@ import {
 const NAV_ITEMS = [
   { id: 'practice', label: '刷题', mobileLabel: '刷题', Icon: IconBook },
   { id: 'review', label: '复盘', mobileLabel: '复盘', Icon: IconChart },
-  { id: 'kaoqing', label: '福建考情', mobileLabel: '考情', Icon: IconCompass },
+  { id: 'kaoqing', label: '云南考情', mobileLabel: '考情', Icon: IconCompass },
   { id: 'settings', label: '设置', mobileLabel: '设置', Icon: IconSettings },
 ];
 
@@ -63,6 +64,7 @@ const localFileSync = createLocalFileSync({ storage });
 
 export function App() {
   const [activeTab, setActiveTab] = useState('practice');
+  const [sourceScope, setSourceScope] = useState('yn');
   const [importOpen, setImportOpen] = useState(false);
 
   // 内置题库、跨年专项题库索引与考情数据状态
@@ -70,18 +72,11 @@ export function App() {
   const [papersLoading, setPapersLoading] = useState(true);
   const [papersError, setPapersError] = useState('');
 
-  const [banksIndex, setBanksIndex] = useState(null);
+  const [banksIndexes, setBanksIndexes] = useState({});
+  const banksIndex = banksIndexes[sourceScope] || null;
   const [banksLoading, setBanksLoading] = useState(true);
   const [banksError, setBanksError] = useState('');
   const [startingTopic, setStartingTopic] = useState(false);
-
-  const [kaoqingData, setKaoqingData] = useState(null);
-  const [kaoqingLoading, setKaoqingLoading] = useState(false);
-  const [kaoqingError, setKaoqingError] = useState('');
-
-  const [examTrendsData, setExamTrendsData] = useState(null);
-  const [examTrendsLoading, setExamTrendsLoading] = useState(false);
-  const [examTrendsError, setExamTrendsError] = useState('');
 
   // 本地持久化状态
   const [customPapers, setCustomPapers] = useState([]);
@@ -215,12 +210,12 @@ export function App() {
     setPapersLoading(true);
     setPapersError('');
     try {
-      const res = await fetch('./data/papers/index.json');
+      const res = await fetch('./study-data/papers/index.json');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       setBuiltInPapers(Array.isArray(json.papers) ? json.papers : []);
     } catch (err) {
-      setPapersError(`无法读取内置试卷索引（${err.message}），请确认 data/papers/index.json 已就绪。`);
+      setBuiltInPapers([]);
     } finally {
       setPapersLoading(false);
     }
@@ -231,10 +226,11 @@ export function App() {
     setBanksLoading(true);
     setBanksError('');
     try {
-      const res = await fetch('./data/banks/index.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      setBanksIndex(json);
+      const pairs = await Promise.all(REGIONS.map(async ({id}) => {
+        try { const res = await fetch(`./study-data/banks/${id}/index.json`); if (!res.ok) throw new Error(); return [id, await res.json()]; }
+        catch { return [id, { totalQuestions: 0, modules: [], yearRange: [] }]; }
+      }));
+      setBanksIndexes(Object.fromEntries(pairs));
     } catch (err) {
       setBanksError(`无法读取跨年专项题库索引（${err.message}）`);
     } finally {
@@ -244,53 +240,22 @@ export function App() {
 
   // 按需加载并缓存模块题库 banks/sec*.json
   const loadModuleBank = useCallback(
-    async (sectionId) => {
+    async (sectionId, scope = sourceScope) => {
+      const cacheKey = `${scope}:${sectionId}`;
       if (!sectionId) throw new Error('缺少题库模块标识');
-      if (bankCacheRef.current.has(sectionId)) {
-        return bankCacheRef.current.get(sectionId);
+      if (bankCacheRef.current.has(cacheKey)) {
+        return bankCacheRef.current.get(cacheKey);
       }
-      const modMeta = (banksIndex?.modules || []).find((m) => m.id === sectionId);
-      const filePath = modMeta?.file || `data/banks/${sectionId}.json`;
+      const modMeta = (banksIndexes[scope]?.modules || []).find((m) => m.id === sectionId);
+      const filePath = modMeta?.file || `study-data/banks/${scope}/${sectionId}.json`;
       const res = await fetch(resolveRelativeDataUrl(filePath));
       if (!res.ok) throw new Error(`加载专项题库失败 (HTTP ${res.status})`);
       const bankData = await res.json();
-      bankCacheRef.current.set(sectionId, bankData);
+      bankCacheRef.current.set(cacheKey, bankData);
       return bankData;
     },
-    [banksIndex]
+    [banksIndexes, sourceScope]
   );
-
-  // 按需加载福建考情数据
-  const loadKaoqing = useCallback(async () => {
-    setKaoqingLoading(true);
-    setKaoqingError('');
-    try {
-      const res = await fetch('./data/fujian/kaoqing.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      setKaoqingData(json);
-    } catch (err) {
-      setKaoqingError(`无法读取福建考情数据（${err.message}）`);
-    } finally {
-      setKaoqingLoading(false);
-    }
-  }, []);
-
-  // 按需加载福建命题与考频数据（与岗位数据并行、互不阻塞）
-  const loadExamTrends = useCallback(async () => {
-    setExamTrendsLoading(true);
-    setExamTrendsError('');
-    try {
-      const res = await fetch('./data/fujian/exam_trends.json');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      setExamTrendsData(json);
-    } catch (err) {
-      setExamTrendsError(`无法读取福建命题考频数据（${err.message}）`);
-    } finally {
-      setExamTrendsLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     refreshLocalState();
@@ -325,18 +290,6 @@ export function App() {
       refreshLocalState();
     }
   }, [localSyncState.lastRestoredAt, refreshLocalState]);
-
-  useEffect(() => {
-    if (activeTab === 'kaoqing' && !kaoqingData && !kaoqingLoading) {
-      loadKaoqing();
-    }
-  }, [activeTab, kaoqingData, kaoqingLoading, loadKaoqing]);
-
-  useEffect(() => {
-    if (activeTab === 'kaoqing' && !examTrendsData && !examTrendsLoading && !examTrendsError) {
-      loadExamTrends();
-    }
-  }, [activeTab, examTrendsData, examTrendsLoading, examTrendsError, loadExamTrends]);
 
   // 获取完整试卷内容（支持内置 JSON 与自导试卷）
   const resolveFullPaper = useCallback(async (paperMeta) => {
@@ -381,12 +334,14 @@ export function App() {
       if (startingTopic) return;
       setStartingTopic(true);
       try {
-        const bankData = await loadModuleBank(config.sectionId);
+        const scope = config.sourceScope || sourceScope;
+        const bankData = await loadModuleBank(config.sectionId, scope);
         const attemptedUids = config.prioritizeUnseen ? await getAttemptedQuestionUids() : [];
 
         const buildOpts = {
           sectionId: config.sectionId,
           sectionName: config.sectionName || bankData.name,
+          sourceScope: scope,
           subType: config.subType || 'all',
           knowledgePoint: config.knowledgePoint || 'all',
           yearRange: config.yearRange || 'all',
@@ -419,7 +374,7 @@ export function App() {
         setStartingTopic(false);
       }
     },
-    [startingTopic, loadModuleBank, notify]
+    [startingTopic, loadModuleBank, notify, sourceScope]
   );
 
   // 交卷后「换一批乱序再刷」
@@ -434,6 +389,7 @@ export function App() {
       await handleStartTopicPractice(
         {
           sectionId: cfg.sectionId,
+          sourceScope: cfg.sourceScope,
           sectionName: cfg.sectionName,
           subType: cfg.subType || 'all',
           knowledgePoint: cfg.knowledgePoint || 'all',
@@ -480,6 +436,7 @@ export function App() {
         notify('专项会话已过期，已按原配置为你抽取新一批题目', 'info');
         await handleStartTopicPractice({
           sectionId: draft.topicConfig.sectionId,
+          sourceScope: draft.topicConfig.sourceScope,
           sectionName: draft.topicConfig.sectionName,
           subType: draft.topicConfig.subType || 'all',
           knowledgePoint: draft.topicConfig.knowledgePoint || 'all',
@@ -653,9 +610,9 @@ export function App() {
             className="brand"
             onClick={() => setActiveTab('practice')}
           >
-            <span className="brand-mark">闽</span>
-            <span>闽考小助手</span>
-            <span className="brand-sub">福建省考刷题与考情</span>
+            <img className="brand-mark" src="./icon.svg" alt="" />
+            <span>滇考小助手</span>
+            <span className="brand-sub">云南省考 · 国考</span>
           </button>
 
           <nav className="desktop-nav-tabs" aria-label="一级导航" ref={navListRef}>
@@ -762,8 +719,10 @@ export function App() {
 
         {activeTab === 'practice' && (
           <HomeView
-            builtInPapers={builtInPapers}
-            customPapers={customPapers}
+            sourceScope={sourceScope}
+            onSourceScope={setSourceScope}
+            builtInPapers={builtInPapers.filter(p => regionOf(p) === sourceScope)}
+            customPapers={customPapers.filter(p => regionOf(p) === sourceScope || regionOf(p) === 'other')}
             attempts={attempts}
             loading={papersLoading}
             error={papersError}
@@ -796,18 +755,10 @@ export function App() {
 
         {activeTab === 'kaoqing' && (
           <KaoqingView
-            kaoqingData={kaoqingData}
-            loading={kaoqingLoading}
-            error={kaoqingError}
-            onRetry={loadKaoqing}
             latestXingceScore={latestXingceScore}
             latestShenlunScore={latestShenlunScore}
             scoreOverride={kaoqingScoreOverride}
             defaultCity={settings?.ui?.targetCity || '全部'}
-            examTrendsData={examTrendsData}
-            examTrendsLoading={examTrendsLoading}
-            examTrendsError={examTrendsError}
-            onRetryExamTrends={loadExamTrends}
             onStartTopicPractice={handleStartTopicPractice}
             startingTopic={startingTopic}
             onGoShenlunPractice={() => setActiveTab('practice')}

@@ -111,9 +111,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path "../out-win" | Out-Null
           $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
           if (-not $nsis) { throw "NSIS installer not found!" }
-          Copy-Item $nsis.FullName "../out-win/MinKaoAssistant_${tag}_Windows_x64-setup.exe"
-          $exe = Get-Item "src-tauri/target/release/minkao-assistant.exe"
-          Copy-Item $exe.FullName "../out-win/MinKaoAssistant_${tag}_Windows_x64-portable.exe"
+          Copy-Item $nsis.FullName "../out-win/DianKaoAssistant_${tag}_Windows_x64-setup.exe"
+          $exe = Get-Item "src-tauri/target/release/diankao-assistant.exe"
+          Copy-Item $exe.FullName "../out-win/DianKaoAssistant_${tag}_Windows_x64-portable.exe"
           Get-ChildItem "../out-win"
 
       - name: Upload Windows artifacts
@@ -174,7 +174,7 @@ jobs:
             keytool -genkeypair -v -keystore "$KS_PATH" -alias "$KEY_ALIAS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" \
-              -dname "CN=MinKao Assistant, OU=Mobile, O=MinKao, L=Fuzhou, S=Fujian, C=CN"
+              -dname "CN=DianKao Assistant, OU=Mobile, O=DianKao, L=Kunming, S=Yunnan, C=CN"
             echo "未配置 ANDROID_KEYSTORE_BASE64 Secret，已自动生成临时签名证书以保证 APK 可直接安装（若需覆盖升级保留本地数据，建议在 Secrets 中配置固定证书）"
           fi
           echo "ks_path=${KS_PATH}" >> "$GITHUB_OUTPUT"
@@ -213,7 +213,7 @@ jobs:
             echo "Release APK not found!"
             exit 1
           fi
-          OUT_APK="out-android/MinKaoAssistant_${TAG}_Android.apk"
+          OUT_APK="out-android/DianKaoAssistant_${TAG}_Android.apk"
           cp "$APK_PATH" "$OUT_APK"
           APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
           if [ -n "$APKSIGNER" ]; then
@@ -254,7 +254,7 @@ jobs:
           TAG="${{ needs.prepare-meta.outputs.tag }}"
 
           {
-            echo "## 闽考小助手 ${TAG}"
+            echo "## 滇考小助手 ${TAG}"
             echo ""
             echo "${{ needs.prepare-meta.outputs.notes }}"
             echo ""
@@ -277,6 +277,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare-meta.outputs.tag }}
-          name: 闽考小助手 ${{ needs.prepare-meta.outputs.tag }}
+          name: 滇考小助手 ${{ needs.prepare-meta.outputs.tag }}
           body_path: release-notes.md
           files: release-assets/*

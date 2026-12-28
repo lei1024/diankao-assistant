@@ -5,7 +5,7 @@ use std::time::UNIX_EPOCH;
 use tauri::Manager;
 
 /// 本地自动落盘的固定备份文件名（与浏览器端「绑定本地文件」使用同一备份 JSON 格式）
-const BACKUP_FILE_NAME: &str = "minkao_backup.json";
+const BACKUP_FILE_NAME: &str = "diankao_backup.json";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconAlert, IconClose, IconFile, IconRefresh } from './Icons.jsx';
 
@@ -316,7 +317,7 @@ export function markdownOrHtmlToHtml(raw, { inline = false } = {}) {
 
 export function RichContent({ content, className = '', inline = false }) {
   if (!content || !String(content).trim()) return null;
-  const html = markdownOrHtmlToHtml(content, { inline });
+  const html = DOMPurify.sanitize(markdownOrHtmlToHtml(content, { inline }), { FORBID_TAGS: ['style','form','iframe','object','embed','link','meta'], FORBID_ATTR: ['style','srcset'] });
   if (inline) {
     return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
   }
