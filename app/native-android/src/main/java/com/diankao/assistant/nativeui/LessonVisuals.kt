@@ -52,7 +52,7 @@ private fun DrawScope.faces(f:List<Face>,yaw:Double,pitch:Double,scale:Float,cen
     f.sortedBy{r(it.center).z}.forEach{face->
         val points=face.vertices().map(::xy)
         val path=Path().apply{moveTo(points[0].x,points[0].y);points.drop(1).forEach{lineTo(it.x,it.y)};close()}
-        drawPath(path,face.color.copy(alpha=.92f))
+        drawPath(path,face.color)
         drawPath(path,Color(0xFFDCECE7),style=Stroke(width=2.dp.toPx()))
         val p=xy(face.center)
         if(labels)drawContext.canvas.nativeCanvas.drawText(face.label,p.x,p.y+6.dp.toPx(),android.graphics.Paint(3).apply{
@@ -74,7 +74,7 @@ private fun DrawScope.faces(f:List<Face>,yaw:Double,pitch:Double,scale:Float,cen
             detectDragGestures{change,drag->change.consume();yaw+=drag.x*.012f;pitch=(pitch+drag.y*.012f).coerceIn(-1.45f,1.45f)}
         }){
             val f=net(fold.toDouble())
-            faces(f,yaw.toDouble(),pitch.toDouble(),min(size.width/4.7f,size.height/3.55f),V(.5*(1-fold),0.0,-.5*fold),Color.White)
+            faces(f,yaw.toDouble(),pitch.toDouble(),min(size.width/(4.7f-2.1f*fold),size.height/(3.55f-1.25f*fold)),V(.5*(1-fold),0.0,-.5*fold),Color.White)
         }
         Text("折叠进度 "+(fold*100).toInt()+"%",fontWeight=FontWeight.SemiBold)
         Slider(value=fold,onValueChange={fold=it;if(it>.1f&&abs(yaw)<.01f&&abs(pitch)<.01f){yaw=.45f;pitch=.35f}},valueRange=0f..1f)

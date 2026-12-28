@@ -58,9 +58,21 @@ internal object AffairsStore {
         val set=prefs(c).getStringSet(key,emptySet()).orEmpty().toMutableSet()
         if(value)set.add(id)else set.remove(id);prefs(c).edit().putStringSet(key,set).apply()
     }
-    private fun remote(file:String):JSONObject{
-        val con=URL(root+file).openConnection() as HttpsURLConnection
-        con.connectTimeout=6000;con.readTimeout=8000;con.instanceFollowRedirects=false
+    private fun remote(file:String):JSONObject {
+        require(file in setOf("feed.json","editorial.json"))
+        val endpoints=listOf(root+file,
+            "https://api.github.com/repos/lei1024/diankao-assistant/contents/"+file+"?ref=current-affairs",
+            "https://cdn.jsdelivr.net/gh/lei1024/diankao-assistant@current-affairs/"+file)
+        for(url in endpoints){
+            runCatching{download(url)}.getOrNull()?.let{return it}
+        }
+        error("更新服务暂不可达")
+    }
+    private fun download(url:String):JSONObject{
+        val con=URL(url).openConnection() as HttpsURLConnection
+        con.connectTimeout=4500;con.readTimeout=6500;con.instanceFollowRedirects=false
+        con.setRequestProperty("User-Agent","DianKaoStudy/5.0")
+        if(URL(url).host=="api.github.com")con.setRequestProperty("Accept","application/vnd.github.raw+json")
         try {
             require(con.responseCode==200){"更新服务暂不可达"}
             val b=con.inputStream.use{input->

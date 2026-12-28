@@ -25,7 +25,9 @@ Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 
 ## 界面预览
 
 <div align="center">
-  <img src="docs/screenshots/android-v500-growth.png" alt="5.0 资料分析互动公式实验室" width="280" />
+  <img src="docs/screenshots/android-v500-growth.png" alt="5.0 资料分析互动公式实验室" width="250" />
+  <img src="docs/screenshots/android-v500-cube.png" alt="5.0 六面体三维折叠" width="250" />
+  <img src="docs/screenshots/android-v500-affairs.png" alt="5.0 时政申论知识卡片" width="250" />
 </div>
 
 <div align="center">
@@ -79,7 +81,7 @@ Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 
 
 图解课参考[陈怀安资料分析公开课程目录](https://www.bilibili.com/list/500971120?bvid=BV1RmKJ6YE1Q&oid=116934595051653)、[陈怀安判断推理](https://www.bilibili.com/video/BV11n8R6GEjR/)、[公考齐麟数量关系](https://www.bilibili.com/video/BV1wu4y187Tn/)及[郭文言语理解](https://www.bilibili.com/video/BV13G4y1W7bV/)的教学主题，图形、公式模型和练习为本项目原创组织，不是课程转录。相关真题按已有题型标签与题干关键词匹配，题型可能重叠，不能等同于专家逐题标注。选择云南或国考后，进入相应题库。
 
-[每日时政采集工作流](https://github.com/lei1024/diankao-assistant/actions/workflows/current-affairs.yml)使用 GitHub 标准 Linux Runner，计划北京时间每日 06:17（执行可能延后），只采集公开来源的标题、发布日期、链接，分类生成学习提示，不保存文章正文。自动线索与精选解读区分显示，每条可追溯原文；独立的 [current-affairs 分支](https://github.com/lei1024/diankao-assistant/tree/current-affairs)仅存公共时政数据，不包含个人题库、学习记录或凭据。精选编辑另行更新；网络或站点失败保留缓存并展示更新状态，不虚构内容。应用打开首页/时政页时尝试同步，也可手动刷新；无需模型 API Key。自动采集不是预测命题或人工核验全文的承诺。
+[每日时政采集工作流](https://github.com/lei1024/diankao-assistant/actions/workflows/current-affairs.yml)使用 GitHub 标准 Linux Runner，计划北京时间每日 06:17（执行可能延后），只采集公开来源的标题、发布日期、链接，分类生成学习提示，不保存文章正文。自动线索与精选解读区分显示，每条可追溯原文；独立的 [current-affairs 分支](https://github.com/lei1024/diankao-assistant/tree/current-affairs)仅存公共时政数据，不包含个人题库、学习记录或凭据。精选编辑另行更新；网络或站点失败保留缓存并展示更新状态，不虚构内容。应用打开首页/时政页时尝试通过 GitHub Raw、GitHub API 或 jsDelivr 备用路径同步，也可手动刷新；无需模型 API Key。自动采集不是预测命题或人工核验全文的承诺。
 
 ## 题库覆盖
 
