@@ -71,6 +71,14 @@ internal object ByokNative {
         }finally{c.disconnect()}
     }
     suspend fun test(config:JSONObject)=complete(config,"你是连接测试助手。","仅回答 OK，不需要调用工具。",64)
+    suspend fun explainObjective(config:JSONObject,q:JSONObject,materials:List<JSONObject>,selected:String,reason:String):String{
+        require(answer(selected).isNotBlank()){"先作答再进行 AI 辅导"}
+        val options=q.optJSONObject("options")?:JSONObject()
+        val textOptions=options.keys().asSequence().sorted().joinToString("\n"){k->"$k. "+options.text(k)}
+        val material=materials.joinToString("\n"){m->m.text("title")+"\n"+m.text("html").replace(Regex("<[^>]+>")," ")+"\n"+m.strings("paragraphs").joinToString("\n")}.take(18000)
+        val prompt="题目：${q.text("stem")}\n选项：\n$textOptions\n我的选择：$selected\n自记错因：$reason\n整理版参考答案：${q.text("answer")}\n争议标记：${q.optBoolean("disputed")}\n参考解析：${q.text("analysis").take(8000)}\n材料文本：$material"
+        return complete(config,"你是一位行测学习教练，仅根据提供的文本与整理版参考答案辅导，不能编造图表或官方解析。图像未提供时，明确哪些信息不足；遇争议/缺答案明确说明。用简体中文给出：①我的选择与正确思路的差异；②最短可复用解法（必要计算写清）；③下一次避免同类错误的三十秒检查；④一道全新、简短的同类思考提示，不复述原题，不猜测学生未明确的错因。不要透露其他原题答案。",prompt,1600)
+    }
     suspend fun grade(config:JSONObject,task:JSONObject,materials:List<JSONObject>,essay:String):JSONObject {
         require(essay.isNotBlank()){"请先写作答"}
         require(!task.optBoolean("scoreUnverified")&&task.optDouble("score",0.0)>0){"此题分值未核实，不提供 AI 估分"}

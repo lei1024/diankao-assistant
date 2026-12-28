@@ -65,7 +65,7 @@ internal object NativeScore {
                 if(user.isNotEmpty()&&(user==key||q.strings("altAnswers").map(::answer).contains(user))){optimistic+=weight;affected++}
             }else if(ok){min+=weight;optimistic+=weight}
             results+=json("qid" to q.opt("id"),"uid" to qUid,"sectionId" to sec.id,"sectionName" to sec.name,
-                "userAnswer" to user,"correctAnswer" to key,"isAnswered" to user.isNotEmpty(),"isCorrect" to ok,"isWrong" to w,
+                "subType" to q.text("subType"),"userAnswer" to user,"correctAnswer" to key,"isAnswered" to user.isNotEmpty(),"isCorrect" to ok,"isWrong" to w,
                 "isUncertain" to u,"isDisputed" to q.optBoolean("disputed"),"timeSec" to t,
                 "stemPreview" to q.text("stem").replace(Regex("<[^>]+>"),"").take(60),"sourcePaperId" to q.text("sourcePaperId"),
                 "sourceShortTitle" to q.text("sourceShortTitle"),"sourceQid" to q.opt("sourceQid"),"year" to q.opt("year"),"weight" to weight)

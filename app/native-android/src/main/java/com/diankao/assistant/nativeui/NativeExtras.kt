@@ -103,9 +103,9 @@ private suspend fun readDocument(context:android.content.Context,uri:android.net
                     }}
                 }
                 item{
-                    SectionLabel("申论 AI 批改")
+                    SectionLabel("AI 解题与申论批改")
                     CardGroup{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-                        Text("仅在你点击批改时向自己配置的模型发送题目、材料和作答，不属于官方评分。",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("仅在你主动点击讲解、批改并确认时向自己配置的模型发送对应题目、文本材料和作答。AI 反馈非官方。",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         GlassSegmentedTabs(listOf("OpenAI 兼容","Gemini"),if(protocol=="gemini")1 else 0,{protocol=if(it==1)"gemini" else "openai"})
                         OutlinedTextField(endpoint,{endpoint=it},label={Text("HTTPS 接口地址")},modifier=Modifier.fillMaxWidth(),singleLine=true)
                         OutlinedTextField(model,{model=it},label={Text("模型名称")},modifier=Modifier.fillMaxWidth(),singleLine=true)
@@ -151,7 +151,7 @@ private suspend fun readDocument(context:android.content.Context,uri:android.net
         LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
             items(filtered,key={it.text("id")}){r->
                 CardGroup{RowCell(r.optJSONObject("questionSnapshot")?.text("stem")?.replace(Regex("<[^>]+>"),"")?.take(75).orEmpty().ifBlank{"原题"},
-                    "${r.text("sectionName")} · 错 ${r.optInt("wrongCount")} 次 / 存疑 ${r.optInt("uncertainCount")} 次",Icons.Outlined.BookmarkBorder){selected=r}}
+                    "${r.text("sectionName")} · 错 ${r.optInt("wrongCount")} 次 / 存疑 ${r.optInt("uncertainCount")} 次"+r.text("lastWrongReason").let{if(it.isBlank())"" else " · $it"},Icons.Outlined.BookmarkBorder){selected=r}}
             }
             if(filtered.isEmpty())item{Text("暂无记录",Modifier.padding(24.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
         }

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import org.json.JSONArray
@@ -43,7 +45,7 @@ import java.util.UUID
 private fun duration(seconds:Int):String = "%02d:%02d".format(seconds/60,seconds%60)
 private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().associateWith{ text(it) }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
 @Composable internal fun PracticeScreen(repo:StudyRepository,paper:JSONObject,initial:JSONObject,
     initialReport:Boolean,onExit:()->Unit) {
     val work=rememberCoroutineScope()
@@ -51,6 +53,10 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     var showTimer by remember{mutableStateOf(true)}
     LaunchedEffect(Unit){val ui=repo.settings().optJSONObject("ui");fontSize=when(ui?.text("fontSize")){"sm"->15;"lg"->20;else->17};showTimer=ui?.optBoolean("showTimer",true)?:true}
     val highlights=remember{mutableStateMapOf<String,List<String>>().apply{initial.optJSONObject("highlights")?.let{j->j.keys().forEach{k->put(k,j.strings(k))}}}}
+    val wrongReasons=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("wrongReasons")?.toStringMap().orEmpty())}}
+    val coachTips=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("coachTips")?.toStringMap().orEmpty())}}
+    var coachConfirm by remember{mutableStateOf(false)}
+    var coachBusy by remember{mutableStateOf(false)}
     val aiGrades=remember{mutableStateMapOf<String,JSONObject>().apply{initial.optJSONObject("aiGrades")?.let{j->j.keys().forEach{k->j.optJSONObject(k)?.let{put(k,it)}}}}}
     val selfScores=remember{mutableStateMapOf<String,String>().apply{initial.optJSONObject("selfScores")?.let{j->j.keys().forEach{k->put(k,j.text(k))}}}}
     var gradeBusy by remember{mutableStateOf(false)}
@@ -100,7 +106,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         "orderMode" to paper.opt("orderMode"),"topicConfig" to paper.opt("topicConfig"),"status" to "draft",
         "startedAt" to started,"elapsedSeconds" to elapsed,"answers" to JSONObject(answers.toMap()),
         "shenlunAnswers" to JSONObject(essays.toMap()),"uncertain" to JSONObject(marks.toMap()),
-        "questionTimes" to JSONObject(times.toMap()),
+        "questionTimes" to JSONObject(times.toMap()),"wrongReasons" to JSONObject(wrongReasons.toMap()),"coachTips" to JSONObject(coachTips.toMap()),
         "currentQid" to questions.getOrNull(index)?.text("id").orEmpty(),"practiceFeedback" to feedback,"autoNext" to autoNext,
 
         "aiGrades" to JSONObject(aiGrades.toMap()),"selfScores" to JSONObject(selfScores.toMap()),"highlights" to JSONObject().apply{highlights.forEach{(k,v)->put(k,org.json.JSONArray(v))}})
@@ -158,6 +164,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     val materialKey=related.joinToString("|"){it.text("id")}
     val materialScroll=remember(materialKey){ScrollState(0)}
     val revealed=submitted||(feedback&&!answers[qid].isNullOrBlank())
+    val analysisAnchor=remember(qid){BringIntoViewRequester()}
     fun isWrong(i:Int):Boolean {
         val item=questions[i];val selected=answer(answers[item.text("id")].orEmpty());val key=answer(item.text("answer"))
         return key.isNotBlank()&&selected.isNotBlank()&&selected!=key
@@ -319,12 +326,43 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                         }
                     }
                     if(revealed) {
-                        SectionLabel("题目解析")
+                        Box(Modifier.fillMaxWidth().bringIntoViewRequester(analysisAnchor)){SectionLabel("题目解析")}
                         Text("参考答案  ${q.text("answer").ifBlank{"暂无"}}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
                         if(answer(q.text("answer")).isBlank())Text("缺少参考答案，本题不判定正误。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(q.optBoolean("disputed"))Text("此题存在答案争议",color=MaterialTheme.colorScheme.error)
                         RichStudyText(q.text("analysis"),15)
                         q.strings("analysisImgs").forEach{AssetImage(it)}
+                        val key=answer(q.text("answer"))
+                        val selected=answer(answers[qid].orEmpty())
+                        if(key.isNotBlank()&&selected.isNotBlank()&&selected!=key&&!q.optBoolean("disputed")){
+                            CardGroup{Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Text("为什么做错？",fontWeight=FontWeight.SemiBold)
+                                Text("任选一个最接近的原因，教练将据此调整复习建议。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                CoachEngine.reasons.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    row.forEach{reason->Box(Modifier.weight(1f)){
+                                        FilterChip(selected=wrongReasons[qid]==reason,onClick={
+                                            val value=if(wrongReasons[qid]==reason)"" else reason
+                                            if(submitted)work.launch{
+                                                try{repo.tagWrongReason(paper,q,id,value);wrongReasons[qid]=value;savedText="已保存"}
+                                                catch(e:Exception){error=e.message?:"错因保存失败"}
+                                            }else{wrongReasons[qid]=value;saveNow()}
+                                        },label={Text(reason,fontSize=11.sp,maxLines=1)},modifier=Modifier.fillMaxWidth())
+                                    }}
+                                }}
+                            }}
+                        }
+                        if(selected.isNotBlank()){
+                            CardGroup{Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Row(verticalAlignment=Alignment.CenterVertically){
+                                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(19.dp),tint=MaterialTheme.colorScheme.secondary)
+                                    Spacer(Modifier.width(7.dp));Text("AI 解题教练",fontWeight=FontWeight.SemiBold)
+                                }
+                                Text("用最短解法理解这道题，并获得针对你的错因建议。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                if(coachBusy)StatusDots("正在生成辅导",true)
+                                coachTips[qid]?.takeIf{it.isNotBlank()}?.let{Text("AI 练习反馈（非官方）",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary);RichStudyText(it,14)}
+                                OutlinedButton(onClick={coachConfirm=true},enabled=!coachBusy,modifier=Modifier.fillMaxWidth()){Text(if(coachTips[qid].isNullOrBlank())"请 AI 讲解" else "重新讲解")}
+                            }}
+                        }
                     }
                 }
                 Text(paper.text("sourceNote"),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=16.sp)
@@ -332,6 +370,21 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             }
             }
             HorizontalDivider(color=MaterialTheme.colorScheme.outline)
+            if(!essayMode&&revealed&&!submitted) {
+                val chosen=answer(answers[qid].orEmpty());val key=answer(q.text("answer"))
+                val known=key.isNotBlank()&&!q.optBoolean("disputed")
+                val good=known&&chosen==key
+                val cs=MaterialTheme.colorScheme
+                Row(Modifier.fillMaxWidth().background(if(!known)cs.surfaceVariant else if(good)cs.secondaryContainer else cs.errorContainer)
+                    .padding(start=14.dp,end=6.dp),verticalAlignment=Alignment.CenterVertically){
+                    Icon(if(good)Icons.Outlined.CheckCircle else if(known)Icons.Outlined.Info else Icons.Outlined.HelpOutline,null,
+                        modifier=Modifier.size(19.dp),tint=if(known&&!good)cs.onErrorContainer else cs.onSurface)
+                    Spacer(Modifier.width(7.dp))
+                    Text(if(!known)"参考答案待核实" else if(good)"答对了 · 保持方法" else "答错了 · 及时复盘",Modifier.weight(1f),
+                        fontWeight=FontWeight.Medium,fontSize=13.sp,color=if(known&&!good)cs.onErrorContainer else cs.onSurface)
+                    TextButton(onClick={work.launch{analysisAnchor.bringIntoView()}}){Text("查看解析")}
+                }
+            }
             if(!essayMode&&!submitted)Row(Modifier.fillMaxWidth().padding(horizontal=9.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
                 TextButton(onClick={marks[qid]=!(marks[qid]?:false);view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);saveNow()}){
                     Icon(if(marks[qid]==true)Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,null,Modifier.size(17.dp));Text(if(marks[qid]==true)"已存疑" else "存疑",fontSize=12.sp)
@@ -407,6 +460,21 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             InkButton("返回作答",Modifier.fillMaxWidth()){showMaterial=false}
         }
     }
+    if(coachConfirm)AlertDialog(onDismissRequest={coachConfirm=false},title={Text("向你的模型请求讲解？")},
+        text={Text("会将本题题干、选项、材料文本、参考解析、你的选择及自记错因发送到你在设置中配置的 HTTPS 模型服务，可能消耗额度。图像不会发送，图形题的信息可能不完整。")},
+        confirmButton={TextButton(onClick={
+            coachConfirm=false;val target=qid;val question=q;val choice=answers[qid].orEmpty();val reason=wrongReasons[qid].orEmpty();val material=related
+            work.launch{
+                coachBusy=true
+                try{
+                    val cfg=repo.settings().optJSONObject("byok")?:JSONObject()
+                    val tip=ByokNative.explainObjective(cfg,question,material,choice,reason)
+                    coachTips[target]=tip
+                    if(submitted)repo.save(json("id" to id,"coachTips" to json(target to tip))) else flush()
+                    error=""
+                }catch(e:Exception){error=e.message?:"AI 辅导失败"}finally{coachBusy=false}
+            }
+        }){Text("开始讲解")}},dismissButton={TextButton({coachConfirm=false}){Text("取消")}})
     if(gradeConfirm)AlertDialog(onDismissRequest={gradeConfirm=false},title={Text("发送至你配置的模型？")},text={Text("本题材料、题干和你的作答将发送到设置中的 HTTPS 模型服务。可能消耗额度，仅用于非官方练习反馈。")},
         confirmButton={TextButton(onClick={gradeConfirm=false;val taskId=qid;val task=q;val essay=essays[qid].orEmpty();work.launch{
             gradeBusy=true

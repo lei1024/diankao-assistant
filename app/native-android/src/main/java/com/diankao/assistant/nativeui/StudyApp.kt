@@ -53,6 +53,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
     var practiceFeedback by rememberSaveable { mutableStateOf(true) }
     var autoNext by rememberSaveable { mutableStateOf(false) }
     var customExpanded by remember { mutableStateOf(false) }
+    var goalOpen by remember { mutableStateOf(false) }
     val snack=remember { SnackbarHostState() }
     suspend fun refresh() { state=repo.state() }
     fun run(block:suspend ()->Unit) {
@@ -86,6 +87,18 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
     val draft=attempts.firstOrNull{it.text("status")=="draft"}
     val submitted=attempts.filter{it.text("status")=="submitted"}
     val wrong=state.items("wrong").filter{!it.optBoolean("mastered")}
+    val scopedModules=modules.filter{it.text("file").startsWith("study-data/banks/$region/")}
+    val coach=remember(state,region,scopedModules){CoachEngine.plan(attempts,wrong,scopedModules,region,goal=state.optInt("dailyGoal",20))}
+    fun startSmart()=run{
+        val target=coach.recommended?:error("正在准备题库")
+        val selected=repo.modules(region).firstOrNull{it.text("id")==target.id}?:error("该模块暂不可用")
+        val filter=TopicFilter(coach.nextCount,"shuffle","all",target.weakestType?:"all",true)
+        active=ActivePaper(repo.topic(region,selected,coach.nextCount,filter),json("practiceFeedback" to true,"autoNext" to false))
+    }
+    fun startDue()=run{active=ActivePaper(repo.dueReview(region),json("practiceFeedback" to true,"autoNext" to false))}
+    fun openModule(id:String){
+        scopedModules.firstOrNull{it.text("id")==id}?.let{topic=it;subType="all";advanced=false}
+    }
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             if(active!=null) {
@@ -131,24 +144,9 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                         AnimatedContent(targetState=nav,transitionSpec={fadeIn(tween(130)) togetherWith fadeOut(tween(100))},label="tab") { page->
                             when(page){
                                 0->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                                    val dayFormat=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT)
-                                    val today=dayFormat.format(java.util.Date())
-                                    val todayAnswered=submitted.filter{it.optLong("submittedAt")>0&&dayFormat.format(java.util.Date(it.optLong("submittedAt")))==today}.sumOf{it.optInt("answeredCount")}
-                                    item {
-                                        CardGroup{Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                                            Row(verticalAlignment=Alignment.CenterVertically){
-                                                Column(Modifier.weight(1f)){
-                                                    Text("今日练习",fontWeight=FontWeight.Bold,fontSize=18.sp)
-                                                    Text("今日交卷 $todayAnswered / 20 题 · 参考目标",color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp)
-                                                }
-                                                Text("$todayAnswered",fontSize=28.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.secondary)
-                                            }
-                                            StudyProgress((todayAnswered/20f).coerceAtMost(1f))
-                                            if(draft!=null)InkButton("继续上次练习 · ${draft.optInt("answeredCount")} 题",Modifier.fillMaxWidth()){history(draft)}
-                                            else InkButton("开始今日专项",Modifier.fillMaxWidth(),modules.isNotEmpty()){topic=modules.firstOrNull{it.text("name").contains("资料分析")}?:modules.firstOrNull();subType="all";advanced=false}
-                                            if(draft!=null)Text(draft.text("paperTitle"),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }}
-                                    }
+                                    item {CoachDashboard(coach,region,draft!=null,draft?.text("paperTitle").orEmpty(),busy,
+                                        onGoal={goalOpen=true},onContinue={draft?.let{history(it)}},onTraining={startSmart()},onReview={startDue()},onRegion={region=it})}
+                                    item {CoachWeek(coach)}
                                     item {
                                         StudyCoverCard("日日有所得","保持节奏，专注当下") {
                                             Hairline()
@@ -160,13 +158,9 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                         }
                                     }
                                     item {
-                                        SectionLabel("考试范围")
-                                        RegionTabs(region){region=it}
-                                    }
-                                    item {
                                         SectionLabel("专项训练")
                                         CardGroup {
-                                            modules.chunked(2).forEachIndexed {idx,pair->
+                                            scopedModules.chunked(2).forEachIndexed {idx,pair->
                                                 Row(Modifier.fillMaxWidth()) {
                                                     pair.forEach{m->
                                                         val icon=when(m.text("id")){"sec1"->Icons.Outlined.Flag;"sec2"->Icons.Outlined.Lightbulb;"sec3"->Icons.Outlined.FormatQuote;"sec4"->Icons.Outlined.Calculate;"sec5"->Icons.Outlined.Extension;else->Icons.Outlined.BarChart}
@@ -174,12 +168,13 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                                             Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.secondary)
                                                             Spacer(Modifier.height(9.dp))
                                                             Text(m.text("name"),fontWeight=FontWeight.Medium,fontSize=15.sp)
-                                                            Text(m.optInt("totalQuestions").toString()+" 题",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                                            val stat=coach.modules.firstOrNull{it.id==m.text("id")}
+                                                            Text(stat?.percent?.let{"$it% · ${stat.status}"}?:m.optInt("totalQuestions").toString()+" 题 · 待摸底",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                         }
                                                     }
                                                     if(pair.size==1)Spacer(Modifier.weight(1f))
                                                 }
-                                                if(idx<((modules.size+1)/2)-1) Hairline()
+                                                if(idx<((scopedModules.size+1)/2)-1) Hairline()
                                             }
                                         }
                                     }
@@ -227,10 +222,18 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     }
                                 }
                                 2->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                                    item {RegionTabs(region){region=it}}
+                                    item {CoachWeek(coach)}
+                                    item {CoachSkills(coach,onModule={openModule(it)})}
                                     item {YunnanSceneStrip(YunnanScene.YUANYANG,"积跬步，至千里","红河 · 元阳哈尼梯田")}
                                     item {
                                         SectionLabel("错题巩固")
                                         CardGroup {
+                                            RowCell("智能复习","本考区 ${coach.due} 题到期 · 间隔复习",Icons.Outlined.CalendarToday) {
+                                                if(coach.due==0)scope.launch{snack.showSnackbar("暂无到期错题；也可随时打开错题本")}
+                                                else startDue()
+                                            }
+                                            Hairline()
                                             RowCell("错题重刷","待巩固 ${wrong.size} 题",Icons.Outlined.Replay) {
                                                 if(wrong.isEmpty()) scope.launch{snack.showSnackbar("暂无待巩固的错题")}
                                                 else run {val p=repo.wrong();active=ActivePaper(p,JSONObject())}
@@ -268,7 +271,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {
                                         SectionLabel("关于")
                                         CardGroup{
-                                            Text("个人学习版 · 2.2.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
+                                            Text("个人学习版 · 3.0.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
                                         }
                                     }
                                 }
@@ -277,6 +280,16 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                     }
                 }
             }
+        }
+    }
+    if(goalOpen)ModalBottomSheet(onDismissRequest={goalOpen=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface){
+        Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
+            Text("每日行测目标",fontSize=24.sp,fontWeight=FontWeight.Bold)
+            Text("按已交卷有效作答题数记录学习节奏。目标可以随时调整。",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            GlassSegmentedTabs(listOf("10题","20题","30题","50题"),listOf(10,20,30,50).indexOf(coach.dailyGoal).coerceAtLeast(1),{i->
+                val value=listOf(10,20,30,50)[i];goalOpen=false;run{repo.saveSettings(json("ui" to json("dailyGoal" to value)));refresh()}
+            })
+            Spacer(Modifier.height(14.dp))
         }
     }
     topic?.let { m->

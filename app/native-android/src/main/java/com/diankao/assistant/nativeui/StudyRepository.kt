@@ -37,7 +37,7 @@ internal class StudyRepository(private val context:Context){
         json("attempts" to db.all("attempts").map{a->a.copyJson().apply{
             val score=optJSONObject("scoreSummary");put("answeredCount",score?.optInt("answeredCount")?: (optJSONObject("answers")?.length()?:optJSONObject("shenlunAnswers")?.length()?:0))
         }}.array(),"custom" to db.all("customPapers").map{p->json("id" to p.text("id"),"title" to p.text("title"),"shortTitle" to p.text("shortTitle"),"subject" to p.text("subject"),"province" to p.text("province"),"year" to p.opt("year"),"questionCount" to p.items(if(p.text("subject")=="shenlun")"tasks" else "questions").size)}.array(),
-        "wrong" to db.all("wrongBook").array(),"backend" to "sqlite")
+        "wrong" to db.all("wrongBook").array(),"dailyGoal" to (db.get("settings","app_settings")?.optJSONObject("ui")?.optInt("dailyGoal",20)?:20),"backend" to "sqlite")
     }
     suspend fun draft(id:String)=withContext(Dispatchers.IO){db.all("attempts").firstOrNull{it.text("paperId")==id&&it.text("status")=="draft"}?:JSONObject()}
     suspend fun attempt(id:String)=withContext(Dispatchers.IO){db.get("attempts",id)?:JSONObject()}
@@ -69,6 +69,25 @@ internal class StudyRepository(private val context:Context){
     suspend fun wrong(section:String="all",count:Int=30):JSONObject{
         val records=withContext(Dispatchers.IO){db.all("wrongBook").filter{!it.optBoolean("mastered")&&(section=="all"||it.text("sectionId")==section)}}
         val p=PaperFactory.wrong(records,count);cache(p);return p
+    }
+    suspend fun dueReview(region:String,count:Int=10):JSONObject {
+        val records=withContext(Dispatchers.IO){CoachEngine.dueRecords(db.all("wrongBook"),region,System.currentTimeMillis()).take(count.coerceIn(1,30))}
+        require(records.isNotEmpty()){"当前没有到期错题"}
+        val p=PaperFactory.wrong(records,count);cache(p);return p
+    }
+    suspend fun tagWrongReason(paper:JSONObject,q:JSONObject,attemptId:String,reason:String)=withContext(Dispatchers.IO){
+        require(reason in CoachEngine.reasons||reason.isEmpty())
+        db.transaction{
+            val a=db.get("attempts",attemptId)?:error("作答记录不存在")
+            val qid=q.text("id");val selected=answer(a.optJSONObject("answers")?.text(qid).orEmpty())
+            val key=answer(q.text("answer"))
+            require(a.text("status")=="submitted"&&key.isNotBlank()&&selected.isNotBlank()&&key!=selected){"仅可记录已交卷错题的错因"}
+            db.put("attempts",attemptId,merge(a,json("wrongReasons" to json(qid to reason),"updatedAt" to System.currentTimeMillis())))
+            val source=q.text("sourcePaperId").ifBlank{paper.text("id")}
+            val original=q.text("sourceQid").ifBlank{qid}
+            val wid="$source::$original"
+            db.get("wrongBook",wid)?.let{row->db.put("wrongBook",wid,row.put("lastWrongReason",reason).put("updatedAt",System.currentTimeMillis()))}
+        }
     }
     suspend fun markWrong(id:String,mastered:Boolean)=withContext(Dispatchers.IO){
         db.get("wrongBook",id)?.let{db.put("wrongBook",id,it.put("mastered",mastered).put("masteredAt",if(mastered)System.currentTimeMillis() else JSONObject.NULL))}
@@ -111,6 +130,7 @@ internal class StudyRepository(private val context:Context){
             "sectionId" to q.text("sectionId"),"sectionName" to q.text("sectionName"),"subType" to q.text("subType"),"questionSnapshot" to snap,
             "wrongCount" to ((old?.optInt("wrongCount")?:0)+if(wrong)1 else 0),"uncertainCount" to ((old?.optInt("uncertainCount")?:0)+if(flag)1 else 0),
             "lastWrongAnswer" to if(wrong)selected else old?.text("lastWrongAnswer").orEmpty(),"correctAnswer" to key,"isUncertain" to flag,
+            "lastWrongReason" to (if(wrong&&a.optJSONObject("wrongReasons")?.has(qid)==true)a.optJSONObject("wrongReasons")?.text(qid).orEmpty() else old?.text("lastWrongReason").orEmpty()),
             "mastered" to (!wrong&&(old?.optBoolean("mastered")?:false)),"correctStreak" to if(wrong)0 else (old?.optInt("correctStreak")?:0),
             "firstWrongAt" to (old?.optLong("firstWrongAt")?:now),"lastWrongAt" to now))
         db.put("wrongBook",id,rec)
