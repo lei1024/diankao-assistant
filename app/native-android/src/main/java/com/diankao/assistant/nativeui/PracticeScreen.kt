@@ -41,8 +41,16 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun PracticeScreen(repo:StudyRepository,paper:JSONObject,initial:JSONObject,
-    initialReport:Boolean,onExit:()->Unit,onLegacy:()->Unit) {
+    initialReport:Boolean,onExit:()->Unit) {
     val work=rememberCoroutineScope()
+    var fontSize by remember{mutableIntStateOf(17)}
+    var showTimer by remember{mutableStateOf(true)}
+    LaunchedEffect(Unit){val ui=repo.settings().optJSONObject("ui");fontSize=when(ui?.text("fontSize")){"sm"->15;"lg"->20;else->17};showTimer=ui?.optBoolean("showTimer",true)?:true}
+    val highlights=remember{mutableStateMapOf<String,List<String>>().apply{initial.optJSONObject("highlights")?.let{j->j.keys().forEach{k->put(k,j.strings(k))}}}}
+    val aiGrades=remember{mutableStateMapOf<String,JSONObject>().apply{initial.optJSONObject("aiGrades")?.let{j->j.keys().forEach{k->j.optJSONObject(k)?.let{put(k,it)}}}}}
+    val selfScores=remember{mutableStateMapOf<String,String>().apply{initial.optJSONObject("selfScores")?.let{j->j.keys().forEach{k->put(k,j.text(k))}}}}
+    var gradeBusy by remember{mutableStateOf(false)}
+    var gradeConfirm by remember{mutableStateOf(false)}
     val jobMutex=remember {Mutex()}
     val view=LocalView.current
     val essayMode=paper.text("subject")=="shenlun"
@@ -79,7 +87,8 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         "orderMode" to paper.opt("orderMode"),"topicConfig" to paper.opt("topicConfig"),"status" to "draft",
         "startedAt" to started,"elapsedSeconds" to elapsed,"answers" to JSONObject(answers.toMap()),
         "shenlunAnswers" to JSONObject(essays.toMap()),"uncertain" to JSONObject(marks.toMap()),
-        "questionTimes" to JSONObject(times.toMap()))
+        "questionTimes" to JSONObject(times.toMap()),
+        "aiGrades" to JSONObject(aiGrades.toMap()),"selfScores" to JSONObject(selfScores.toMap()),"highlights" to JSONObject().apply{highlights.forEach{(k,v)->put(k,org.json.JSONArray(v))}})
     suspend fun flush() {
         if(submitted)return
         jobMutex.withLock { if(!submitted) {repo.save(payload()); savedText="已保存"} }
@@ -90,11 +99,11 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         savedText="保存中…"
         work.launch { try{flush();error=""}catch(e:Exception){error="保存失败："+ (e.message?:"请重试");savedText="未保存"} }
     }
-    fun leave(legacy:Boolean=false) {
+    fun leave() {
         if(saving)return
         work.launch {
             saving=true
-            try{if(!submitted)flush();if(legacy)onLegacy() else onExit()}
+            try{if(!submitted)flush();onExit()}
             catch(e:Exception){error=e.message?:"保存失败，请重试"}
             finally{saving=false}
         }
@@ -129,7 +138,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             IconButton({if(submitted)onExit() else exitConfirm=true}){Icon(Icons.AutoMirrored.Outlined.ArrowBack,"返回")}
             Column(Modifier.weight(1f)) {
                 Text(paper.text("shortTitle").ifBlank{paper.text("title")},fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text(if(submitted)"已交卷 · 参考答案" else "${duration(elapsed)} · $savedText",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if(submitted)"已交卷 · 参考答案" else (if(showTimer)"${duration(elapsed)} · " else "")+savedText,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(submitted&&!showReport)IconButton({showReport=true}){Icon(Icons.Outlined.Insights,"查看报告")}
             IconButton({showSheet=true}){Icon(Icons.Outlined.Apps,"答题卡")}
@@ -141,20 +150,27 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         }
         if(showReport) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(19.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
-                Text(if(essayMode)"申论作答已保存" else "本次练习完成",fontSize=26.sp,fontWeight=FontWeight.Bold)
+                CompletionBadge(if(essayMode)"申论作答已保存" else "本次练习完成","本地已保存 · 继续积累")
                 CardGroup{
                     Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                         Text(if(essayMode)"申论不自动评分" else "参考估分",color=MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if(essayMode)"$answered / ${questions.size} 题" else String.format("%.1f",report?.optDouble("weightedScore",0.0)?:0.0),
                             fontSize=39.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.secondary)
-                        if(!essayMode) Text("正确 ${report?.optInt("correctCount")?:0} · 错误 ${report?.optInt("wrongCount")?:0} · 未答 ${report?.optInt("unansweredCount")?:0}")
+                        if(!essayMode) {
+                            Text("正确 ${report?.optInt("correctCount")?:0} · 错误 ${report?.optInt("wrongCount")?:0} · 未答 ${report?.optInt("unansweredCount")?:0}")
+                            StudyProgress((report?.optDouble("accuracy",0.0)?.div(100)?:0.0).toFloat())
+                            val ungraded=(report?.optInt("totalQuestions")?:0)-(report?.optInt("gradableCount")?:0)
+                            if(ungraded>0)Text("$ungraded 题缺参考答案，不判定正误",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            report?.optJSONObject("scoreRange")?.takeIf{it.optBoolean("hasDisputedRange")}?.let{r->Text("争议题参考区间：${r.optDouble("minScore")}—${r.optDouble("maxScore")}",fontSize=13.sp)}
+                        }
                         Text("耗时 ${duration(elapsed)} · 非官方估分",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 report?.items("sections")?.forEach{section->
                     CardGroup { Column(Modifier.padding(15.dp)){
                         Text(section.text("name"),fontWeight=FontWeight.Medium)
-                        Text("得分 ${String.format("%.1f",section.optDouble("score",0.0))}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("得分 ${String.format("%.1f",section.optDouble("score",0.0))} · 正确 ${section.optInt("correct")}/${section.optInt("total")}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        StudyProgress((section.optDouble("accuracy",0.0)/100).toFloat())
                     }}
                 }
                 Text(paper.text("sourceNote"),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -185,7 +201,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                 if(related.isNotEmpty()) {
                     CardGroup {RowCell(if(essayMode)"阅读给定资料" else "阅读本题材料",if(essayMode)"${related.size} 则材料 · 可随时返回" else "资料分析 · 展开完整材料",Icons.Outlined.Article){showMaterial=true}}
                 }
-                RichStudyText(if(essayMode)q.text("prompt") else q.text("stem"),fontSize=17)
+                RichStudyText(if(essayMode)q.text("prompt") else q.text("stem"),fontSize=fontSize)
                 if(essayMode) {
                     q.strings("requirements").forEach{RichStudyText(it,13)}
                     val max=q.optInt("maxChars")
@@ -197,39 +213,46 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                         RichStudyText(q.text("referenceAnswer").ifBlank{"此卷暂无参考答案"},15)
                         RichStudyText(q.text("analysis"),14)
                         q.strings("analysisImgs").forEach{AssetImage(it)}
+                        if(q.optDouble("score",0.0)>0&&!q.optBoolean("scoreUnverified")){
+                            OutlinedTextField(selfScores[qid].orEmpty(),{selfScores[qid]=it},label={Text("我的自评（0 至 ${q.optDouble("score")}）")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                            TextButton(onClick={work.launch{
+                                val number=selfScores[qid]?.toDoubleOrNull()
+                                if(number!=null&&number in 0.0..q.optDouble("score")){repo.save(json("id" to id,"selfScores" to json(qid to number)));savedText="自评已保存"}
+                                else error="请输入有效的自评分数"
+                            }}){Text("保存自评")}
+                            InkButton("AI 练习批改",Modifier.fillMaxWidth(),!gradeBusy&&essays[qid].orEmpty().isNotBlank()){gradeConfirm=true}
+                            if(gradeBusy)StatusDots("正在分析作答",true)
+                            aiGrades[qid]?.let{g->CardGroup{Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Text("AI 参考反馈",fontWeight=FontWeight.Bold)
+                                if(!g.isNull("totalScore"))Text("${g.optDouble("totalScore")} / ${g.optDouble("maxScore")}（非官方）",color=MaterialTheme.colorScheme.secondary)
+                                g.strings("strengths").forEach{Text("优点：$it")}
+                                g.strings("improvements").forEach{Text("改进：$it")}
+                                RichStudyText(g.text("rewrittenSample").ifBlank{g.text("rawText")},14)
+                            }}}
+                        } else Text("该题分值未核实，不提供 AI 估分。",fontSize=12.sp)
                     }
                 } else {
                     (listOf(q.text("img"))+q.strings("imgs")).filter{it.isNotBlank()}.distinct().forEach{AssetImage(it)}
                     val options=q.optJSONObject("options")?:JSONObject()
                     options.keys().asSequence().sorted().forEach {letter->
                         val chosen=answers[qid]==letter
-                        val correct=submitted&&q.text("answer")==letter
-                        val incorrect=submitted&&chosen&&!correct
-                        val accent=when{correct->MaterialTheme.colorScheme.secondary;incorrect->MaterialTheme.colorScheme.error;else->MaterialTheme.colorScheme.primary}
-                        val bg=if(chosen||correct)accent.copy(alpha=.10f) else MaterialTheme.colorScheme.surface
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(bg)
-                            .border(if(chosen||correct)1.3.dp else .75.dp,if(chosen||correct)accent else MaterialTheme.colorScheme.outline,RoundedCornerShape(15.dp))
-                            .clickable(enabled=!submitted&&!saving) {
-                                answers[qid]=letter;view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);saveNow()
-                            }.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Box(Modifier.size(29.dp).clip(CircleShape)
-                                .background(if(chosen||correct)accent else MaterialTheme.colorScheme.surfaceVariant),contentAlignment=Alignment.Center) {
-                                Text(letter,fontWeight=FontWeight.SemiBold,color=if(chosen||correct)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                            }
-                            Column(Modifier.weight(1f)){RichStudyText(options.text(letter),16)}
-                            if(chosen||correct)Icon(Icons.Outlined.CheckCircle,null,Modifier.size(19.dp),tint=accent)
+                        val key=answer(q.text("answer"))
+                        val correct=submitted&&key.isNotBlank()&&key==letter
+                        val incorrect=submitted&&key.isNotBlank()&&chosen&&!correct
+                        AnswerChoiceCard(letter,chosen,correct,incorrect,!submitted&&!saving,{answers[qid]=letter;saveNow()}){
+                            RichStudyText(options.text(letter),fontSize-1)
                         }
                     }
                     if(submitted) {
                         SectionLabel("题目解析")
-                        Text("参考答案  ${q.text("answer")}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
+                        Text("参考答案  ${q.text("answer").ifBlank{"暂无"}}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
+                        if(answer(q.text("answer")).isBlank())Text("缺少参考答案，本题不判定正误。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(q.optBoolean("disputed"))Text("此题存在答案争议",color=MaterialTheme.colorScheme.error)
                         RichStudyText(q.text("analysis"),15)
                         q.strings("analysisImgs").forEach{AssetImage(it)}
                     }
                 }
                 Text(paper.text("sourceNote"),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=16.sp)
-                if(!submitted&&!paper.optBoolean("isVirtual")) TextButton(onClick={leave(true)}){Text("完整排版 / 高级操作（兼容版）")}
                 Spacer(Modifier.height(10.dp))
             }
             HorizontalDivider(color=MaterialTheme.colorScheme.outline)
@@ -267,12 +290,29 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
             related.forEach {m->
                 Text(m.text("title"),fontWeight=FontWeight.SemiBold)
                 RichStudyText(m.text("html"),16)
-                m.strings("paragraphs").forEach{RichStudyText(it,16)}
+                m.strings("paragraphs").forEach{paragraph->
+                    val key=m.text("id")
+                    Column {
+                        val marked=highlights[key].orEmpty().contains(paragraph)
+                        Column(Modifier.background(if(marked)MaterialTheme.colorScheme.secondary.copy(alpha=.15f) else Color.Transparent,RoundedCornerShape(6.dp)).padding(5.dp)){RichStudyText(paragraph,16)}
+                        TextButton(onClick={
+                            highlights[key]=if(marked)highlights[key].orEmpty().filter{it!=paragraph} else highlights[key].orEmpty()+paragraph
+                            if(submitted)work.launch{repo.save(json("id" to id,"highlights" to JSONObject().apply{highlights.forEach{(k,v)->put(k,org.json.JSONArray(v))}}))}
+                            else saveNow()
+                        }){Text(if(marked)"取消材料标记" else "标记此段")}
+                    }
+                }
                 m.strings("imgs").forEach{AssetImage(it)}
             }
             InkButton("返回作答",Modifier.fillMaxWidth()){showMaterial=false}
         }
     }
+    if(gradeConfirm)AlertDialog(onDismissRequest={gradeConfirm=false},title={Text("发送至你配置的模型？")},text={Text("本题材料、题干和你的作答将发送到设置中的 HTTPS 模型服务。可能消耗额度，仅用于非官方练习反馈。")},
+        confirmButton={TextButton(onClick={gradeConfirm=false;val taskId=qid;val task=q;val essay=essays[qid].orEmpty();work.launch{
+            gradeBusy=true
+            try{val config=repo.settings().optJSONObject("byok")?:JSONObject();val result=ByokNative.grade(config,task,materials,essay);aiGrades[taskId]=result;repo.save(json("id" to id,"aiGrades" to JSONObject(aiGrades.toMap())));error=""}
+            catch(e:Exception){error=e.message?:"批改失败"}finally{gradeBusy=false}
+        }}){Text("开始批改")}},dismissButton={TextButton({gradeConfirm=false}){Text("取消")}})
     if(confirm)AlertDialog(onDismissRequest={if(!saving)confirm=false},title={Text("确认交卷？")},
         text={Text("已作答 $answered / ${questions.size} 题，未作答 ${questions.size-answered} 题。交卷后可查看参考解析。")},
         confirmButton={TextButton(enabled=!saving,onClick={
@@ -333,7 +373,7 @@ private val imagePattern=Regex("""!\[[^\]]*]\(([^)]+)\)|<img[^>]+src\s*=\s*["'](
             }
         }
     }
-    Text("表格可横向滑动；需要原始复杂排版时使用兼容版。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("表格可横向滑动；表格原生渲染。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 @Composable private fun NativeReadableText(raw:String,fontSize:Int) {
     val content=remember(raw){
@@ -355,7 +395,7 @@ private val imagePattern=Regex("""!\[[^\]]*]\(([^)]+)\)|<img[^>]+src\s*=\s*["'](
         }
     }
     val b=bitmap
-    if(b==null) { Text("配图加载中或需在兼容版查看",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+    if(b==null) { Text("配图加载中或文件缺失",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
     if(b!=null) {
         Image(b.asImageBitmap(),"题目配图（点击放大）",Modifier.fillMaxWidth().heightIn(max=340.dp)
             .clip(RoundedCornerShape(12.dp)).clickable{zoom=true}.background(Color.White),contentScale=ContentScale.Fit)

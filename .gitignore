@@ -31,3 +31,11 @@ Thumbs.db
 app/public/study-data/
 .study-source/
 private-build/
+
+# Standalone Android build and locally installed agent skills
+app/native-android/build/
+app/native-android/.gradle/
+app/native-android/local.properties
+.agents/
+skills-lock.json
+app/native-android/.kotlin/

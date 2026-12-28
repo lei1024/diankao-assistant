@@ -329,21 +329,6 @@ export function App() {
   );
 
   // 启动跨年份题型专项与乱序训练
-  useEffect(() => {
-    const listener = async (event) => {
-      const { tab, paperId } = event.detail || {};
-      await refreshLocalState();
-      if (paperId) {
-        const target = [...builtInPapers, ...customPapers].find(p => p.id === paperId);
-        if (target) { await handleOpenPaper(target); return; }
-      }
-      setActiveSession(null);
-      setActiveTab(['practice', 'review', 'kaoqing', 'settings'].includes(tab) ? tab : 'practice');
-    };
-    window.addEventListener('diankao:native-legacy', listener);
-    return () => window.removeEventListener('diankao:native-legacy', listener);
-  }, [refreshLocalState, builtInPapers, customPapers, handleOpenPaper]);
-
   const handleStartTopicPractice = useCallback(
     async (config, { excludeUids = [] } = {}) => {
       if (startingTopic) return;

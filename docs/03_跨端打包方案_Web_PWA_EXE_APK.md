@@ -1,5 +1,7 @@
 # 跨端打包方案：一套 Web 代码平滑交付 Web / PWA / EXE / APK
 
+> 历史设计文档：Android 2.0 已改为独立 Kotlin / Compose + SQLite。本文的 Capacitor 方案仅为旧版历史记录；当前以 [原生架构](android-native.md) 为准。
+
 > 文档定位：基于本项目现有前端工程 `app/`（Vite 5 + React 18 + 纯静态 JSON 题库 + IndexedDB 本地存储 + `base: './'`），给出**零代码重构**的三阶段跨端分发与打包实操方案。
 >
 > **工程落地上线状态（已配置就绪）**：

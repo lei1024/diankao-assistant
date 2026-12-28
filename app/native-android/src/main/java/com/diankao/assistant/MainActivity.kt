@@ -1,83 +1,51 @@
 package com.diankao.assistant
 
 import android.os.Bundle
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.diankao.assistant.nativeui.*
-import com.getcapacitor.BridgeActivity
 
-class MainActivity : BridgeActivity() {
-    private lateinit var compose: ComposeView
-    private lateinit var repository: StudyRepository
-    lateinit var studyBridge: StudyBridge
-        private set
-    private var legacy = false
-    private lateinit var legacyRoot: View
-    private val refreshToken = mutableIntStateOf(0)
-    override fun onCreate(savedInstanceState: Bundle?) {
-        registerPlugin(NativeStudyPlugin::class.java)
-        studyBridge = StudyBridge { bridge?.webView }
+class MainActivity:ComponentActivity(){
+    private lateinit var repo:StudyRepository
+    override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        repository = StudyRepository(this, studyBridge)
-        val root = findViewById<FrameLayout>(android.R.id.content)
-        legacyRoot = root.getChildAt(0)
-        compose = ComposeView(this).apply {
-            id = View.generateViewId()
-            setContent {
-                val dark = isSystemInDarkTheme()
-                val refresh = refreshToken.intValue
-                SideEffect { if (!legacy) updateSystemBars(dark) }
-                DianKaoTheme {
-                    StudyApp(repository, refresh, showLegacy = { openCompatibility() })
+        repo=StudyRepository(this)
+        setContent{
+            val dark=isSystemInDarkTheme()
+            SideEffect {WindowCompat.getInsetsController(window,window.decorView).apply{
+                isAppearanceLightStatusBars=!dark;isAppearanceLightNavigationBars=!dark
+            }}
+            DianKaoTheme{
+                var loaded by remember{mutableStateOf(false)}
+                var error by remember{mutableStateOf("")}
+                var retry by remember{mutableIntStateOf(0)}
+                LaunchedEffect(retry){
+                    try{
+                        repo.migrateSnapshots()
+                        if(repo.migrationNeeded())repo.importBackup(LegacyMigration.read(this@MainActivity))
+                        repo.migrationDone();loaded=true
+                    }catch(e:Exception){error=e.message?:"历史记录迁移失败"}
+                }
+                if(loaded)StudyApp(repo)
+                else Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+                    Column(Modifier.safeDrawingPadding().padding(32.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                        LakeIllustration(Modifier.size(148.dp,100.dp))
+                        Spacer(Modifier.height(24.dp));Text("滇考小助手",style=MaterialTheme.typography.headlineMedium)
+                        if(error.isBlank()){Spacer(Modifier.height(14.dp));CircularProgressIndicator();Text("正在准备本地学习数据",Modifier.padding(10.dp))}
+                        else{Text("旧版学习记录暂未迁移：$error",Modifier.padding(10.dp));InkButton("重试"){error="";retry++};TextButton({loaded=true}){Text("先使用新版（旧数据仍保留）")}}
+                    }
                 }
             }
         }
-        root.addView(compose, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT))
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (legacy) {
-                    legacy=false
-                    refreshToken.intValue++
-                    legacyRoot.visibility=View.INVISIBLE
-                    compose.visibility=View.VISIBLE
-                    bridge?.webView?.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                    compose.requestFocus()
-                } else {
-                    isEnabled=false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled=true
-                }
-            }
-        })
-        legacyRoot.visibility=View.INVISIBLE
-        bridge?.webView?.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    }
-    private fun updateSystemBars(dark: Boolean) {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
-        }
-    }
-    private fun openCompatibility() {
-        legacy=true
-        updateSystemBars(false)
-        compose.visibility=View.GONE
-        val bars=ViewCompat.getRootWindowInsets(legacyRoot)?.getInsets(WindowInsetsCompat.Type.systemBars())
-        (legacyRoot.layoutParams as? FrameLayout.LayoutParams)?.let {lp->
-            if(bars!=null){lp.setMargins(bars.left,bars.top,bars.right,bars.bottom);legacyRoot.layoutParams=lp}
-        }
-        legacyRoot.visibility=View.VISIBLE
-        bridge?.webView?.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 }

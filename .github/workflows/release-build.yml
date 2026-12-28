@@ -137,22 +137,11 @@ jobs:
           cache: 'npm'
           cache-dependency-path: app/package-lock.json
 
-      - name: Setup Java JDK 21 (Capacitor 7 required)
+      - name: Setup Java JDK 21 (native Kotlin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
-
-      - name: Install dependencies and build web assets
-        working-directory: app
-        env:
-          APP_VERSION: ${{ needs.prepare-meta.outputs.semver }}
-          APP_REPO: ${{ github.repository }}
-        run: |
-          npm ci
-          node scripts/sync-version.mjs
-          npm test
-          npm run build
 
       - name: Prepare Android signing keystore
         id: keystore
@@ -182,33 +171,24 @@ jobs:
           echo "key_alias=${KEY_ALIAS}" >> "$GITHUB_OUTPUT"
           echo "key_pass=${KEY_PASS}" >> "$GITHUB_OUTPUT"
 
-      - name: Generate and sync Capacitor Android project
-        working-directory: app
+      - name: Build signed Release APK
+        working-directory: app/native-android
         env:
           APP_VERSION: ${{ needs.prepare-meta.outputs.semver }}
           ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.ks_path }}
           ANDROID_KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.ks_pass }}
           ANDROID_KEY_ALIAS: ${{ steps.keystore.outputs.key_alias }}
           ANDROID_KEY_PASSWORD: ${{ steps.keystore.outputs.key_pass }}
-        run: npm run cap:prepare
-
-      - name: Build signed Release APK
-        working-directory: app/android
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.ks_path }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.ks_pass }}
-          ANDROID_KEY_ALIAS: ${{ steps.keystore.outputs.key_alias }}
-          ANDROID_KEY_PASSWORD: ${{ steps.keystore.outputs.key_pass }}
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleRelease
+          ./gradlew testDebugUnitTest assembleRelease
 
       - name: Verify APK signature and collect output
         shell: bash
         run: |
           TAG="${{ needs.prepare-meta.outputs.tag }}"
           mkdir -p out-android
-          APK_PATH="$(find app/android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          APK_PATH="$(find app/native-android/build/outputs/apk/release -name '*.apk' | head -n 1)"
           if [ -z "$APK_PATH" ]; then
             echo "Release APK not found!"
             exit 1
@@ -265,7 +245,7 @@ jobs:
             echo "### 安装包说明"
             echo "- \`*-Windows_x64-setup.exe\`：Windows 安装向导版（支持简体中文、自动创建桌面快捷方式，内置直连大模型引擎免 CORS）"
             echo "- \`*-Windows_x64-portable.exe\`：Windows 绿色单文件版（双击即用，无需安装）"
-            echo "- \`*-Android.apk\`：Android 手机客户端（已开启 CapacitorHttp 免代理直连 AI 批改）"
+            echo "- \`*-Android.apk\`：Android 原生 Kotlin / Compose 客户端（HTTPS 模型接口）"
             echo ""
             echo "### SHA-256 校验值"
             echo '```text'

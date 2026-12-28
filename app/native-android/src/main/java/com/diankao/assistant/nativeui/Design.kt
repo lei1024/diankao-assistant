@@ -1,8 +1,12 @@
 package com.diankao.assistant.nativeui
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,30 +51,57 @@ private val Dark = darkColorScheme(
 @Composable internal fun Hairline() = HorizontalDivider(Modifier.padding(horizontal=16.dp),
     thickness=0.75.dp,color=MaterialTheme.colorScheme.outlineVariant)
 @Composable internal fun InkButton(label: String, modifier: Modifier=Modifier, enabled:Boolean=true, action:()->Unit) {
-    Button(action,modifier.heightIn(min=48.dp),enabled=enabled,shape=RoundedCornerShape(15.dp),
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val motion = studyMotionEnabled()
+    val scale by animateFloatAsState(if (pressed && motion) .975f else 1f,
+        animationSpec = if (motion) spring(dampingRatio=Spring.DampingRatioNoBouncy, stiffness=Spring.StiffnessHigh) else snap(),
+        label="button press")
+    val view = LocalView.current
+    Button(onClick={ view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); action() },
+        modifier=modifier.heightIn(min=48.dp).graphicsLayer { scaleX=scale; scaleY=scale },enabled=enabled,
+        shape=RoundedCornerShape(15.dp),interactionSource=source,
+        elevation=ButtonDefaults.buttonElevation(defaultElevation=1.dp,pressedElevation=0.dp),
         contentPadding=PaddingValues(horizontal=18.dp,vertical=11.dp)) { Text(label,fontWeight=FontWeight.SemiBold,fontSize=15.sp) }
 }
 @Composable internal fun Pill(label:String, selected:Boolean, onClick:()->Unit, modifier:Modifier=Modifier) {
     val haptic=LocalView.current
-    val bg=if(selected)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val fg=if(selected)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(modifier.clip(RoundedCornerShape(12.dp)).clickable(role=Role.Button) {
-        haptic.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); onClick()
-    },color=bg,shape=RoundedCornerShape(12.dp)) {
-        Box(Modifier.heightIn(min=42.dp).padding(horizontal=15.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
+    val motion=studyMotionEnabled()
+    val scheme=MaterialTheme.colorScheme
+    val source=remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && motion) .98f else 1f,
+        animationSpec=if(motion)tween(110) else snap(),label="pill pressure")
+    val bg by animateColorAsState(if(selected)scheme.primary else scheme.surfaceVariant,
+        animationSpec=if(motion)tween(170) else snap(),label="pill background")
+    val fg by animateColorAsState(if(selected)scheme.onPrimary else scheme.onSurfaceVariant,
+        animationSpec=if(motion)tween(170) else snap(),label="pill text")
+    val shape=RoundedCornerShape(12.dp)
+    Surface(modifier.graphicsLayer {scaleX=scale;scaleY=scale}.clip(shape).selectable(selected=selected,
+        interactionSource=source,indication=LocalIndication.current,role=Role.RadioButton) {
+        if(!selected)haptic.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onClick()
+    },color=bg,shape=shape) {
+        Box(Modifier.heightIn(min=44.dp).padding(horizontal=15.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
             Text(label,color=fg,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Medium,fontSize=13.sp)
         }
     }
 }
 @Composable internal fun StudyProgress(value:Float, modifier:Modifier=Modifier) {
-    val animated by animateFloatAsState(value.coerceIn(0f,1f),label="progress")
-    Box(modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-        Box(Modifier.fillMaxWidth(animated).fillMaxHeight().background(MaterialTheme.colorScheme.secondary,CircleShape))
+    val progress=if(value.isFinite())value.coerceIn(0f,1f) else 0f
+    val motion=studyMotionEnabled()
+    val animated by animateFloatAsState(progress,
+        animationSpec=if(motion)tween(260,easing=FastOutSlowInEasing) else snap(),label="progress")
+    val scheme=MaterialTheme.colorScheme
+    Box(modifier.fillMaxWidth().progressSemantics(progress).height(5.dp).clip(CircleShape).background(scheme.surfaceVariant)) {
+        Box(Modifier.fillMaxWidth(animated.coerceIn(0f,1f)).fillMaxHeight()
+            .background(Brush.horizontalGradient(listOf(scheme.secondary.copy(alpha=.65f),scheme.secondary)),CircleShape))
     }
 }
 @Composable internal fun LakeIllustration(modifier:Modifier=Modifier) {
     Canvas(modifier) {
         val w=size.width; val h=size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFEAF1E8),Color(0xFFD0E3DA),Color(0xFFB8D6D2))))
         fun pt(x:Float,y:Float)=Offset(x*w,y*h)
         fun ridge(color:Color, coords: List<Pair<Float,Float>>) {
             drawPath(Path().apply {

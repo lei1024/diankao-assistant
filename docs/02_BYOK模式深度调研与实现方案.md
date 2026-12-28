@@ -1,5 +1,7 @@
 # BYOK 模式深度调研与申论 AI 批改实现方案
 
+> 历史设计文档：Android 2.0 已改为独立 Kotlin / Compose + SQLite。本文的 Capacitor 方案仅为旧版历史记录；当前以 [原生架构](android-native.md) 为准。
+
 > 文档定位：面向核心引擎（`core-dev`）与前端交互（`ui-dev`）的 **BYOK（Bring Your Own Key，自带密钥）** 架构调研报告与工程落地指南。  
 > 核心目标：在**零后端运维成本、隐私不出本机**的前提下，为申论主观题提供稳定、低成本、可容错、跨多模型服务商的 AI 批改能力。
 

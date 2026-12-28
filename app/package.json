@@ -1,7 +1,7 @@
 {
   "name": "diankao-assistant",
   "private": true,
-  "version": "1.4.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "云南省考与国考自动评分与考情分析刷题平台（行测 + 申论 + BYOK AI批改 + 云南合格线参考）",
   "scripts": {
@@ -11,11 +11,10 @@
     "test": "node --test tests/*.test.js",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "cap:prepare": "node scripts/prepare-android.mjs",
-    "cap:sync": "cap sync android"
+    "android:build": "cd native-android && ./gradlew assembleRelease",
+    "android:test": "cd native-android && ./gradlew testDebugUnitTest"
   },
   "dependencies": {
-    "@capacitor/core": "^7.6.11",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-http": "^2.10.0",
@@ -24,12 +23,8 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@capacitor/android": "^7.6.11",
-    "@capacitor/assets": "^3.0.5",
-    "@capacitor/cli": "^7.6.11",
     "@tauri-apps/cli": "^2.13.0",
     "@vitejs/plugin-react": "^4.3.4",
-    "fake-indexeddb": "^6.2.4",
     "vite": "^5.4.11"
   }
 }
