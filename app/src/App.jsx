@@ -610,7 +610,7 @@ export function App() {
             className="brand"
             onClick={() => setActiveTab('practice')}
           >
-            <img className="brand-mark" src="./icon.svg" alt="" />
+            <img className="brand-mark" src="./icons/icon-192.png" alt="" />
             <span>滇考小助手</span>
             <span className="brand-sub">云南省考 · 国考</span>
           </button>

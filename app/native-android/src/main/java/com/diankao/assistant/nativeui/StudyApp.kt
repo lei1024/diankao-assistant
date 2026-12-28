@@ -254,7 +254,7 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {
                                         SectionLabel("关于")
                                         CardGroup{
-                                            Text("个人学习版 · 2.1.0\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
+                                            Text("个人学习版 · 2.1.1\n本地学习数据；第三方题库不公开分发。\n答案为整理版参考，非官方评分。\n云南风物影像为 AI 创作，非实景照片。",Modifier.padding(16.dp),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=20.sp)
                                         }
                                     }
                                 }

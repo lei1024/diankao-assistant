@@ -5,7 +5,7 @@
 
   <p>山水之间，日日有所得。</p>
   <p>面向云南省考与国考的个人离线备考工具</p>
-  <p><strong>Android 2.1.0</strong> · Kotlin / Jetpack Compose · SQLite · 云南风物主题</p>
+  <p><strong>Android 2.1.1</strong> · Kotlin / Jetpack Compose · SQLite · 云南风物主题</p>
 
   <a href="#界面预览">界面预览</a> ·
   <a href="#核心功能">核心功能</a> ·
@@ -20,7 +20,7 @@
 
 滇考小助手专注于云南省考和国家公务员考试的行测、申论练习，把整卷模考、专项训练、错题复盘和学习记录集中在一个离线优先的应用中。
 
-Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 实现，不再使用 Capacitor 或 React 渲染界面。2.1 新增云南风物主题，以滇池红嘴鸥、西双版纳亚洲象、元阳哈尼梯田和弥勒红砖艺术为灵感，提供摄影级原创影像和手动切换交互。
+Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 实现，不再使用 Capacitor 或 React 渲染界面。2.1 新增云南风物主题，以滇池红嘴鸥、西双版纳亚洲象、元阳哈尼梯田和弥勒红砖艺术为灵感，提供摄影级原创影像和手动切换交互。2.1.1 统一推出“梯田书页 + 红嘴鸥”立体珐琅质感品牌图标，支持 Android 自适应启动图标，并同步 Web/PWA 和桌面图标源。
 
 ## 界面预览
 
@@ -36,7 +36,7 @@ Android 客户端从 2.0 起使用独立的 Kotlin、Jetpack Compose 和 SQLite 
   <img src="docs/screenshots/android-profile.png" alt="个人学习管理" width="250" />
 </div>
 
-> 截图来自 Android 2.1.0 测试模拟器，统计数字为测试记录。云南风物影像为 AI 创作，并非实际景区摄影。
+> 截图来自 Android 2.1.0 测试模拟器（2.1.1 已更新启动图标），统计数字为测试记录。云南风物影像为 AI 创作，并非实际景区摄影。
 
 ## 核心功能
 

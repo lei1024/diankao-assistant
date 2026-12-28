@@ -1,9 +1,9 @@
-const CACHE_NAME = 'diankao-studio-v1';
+const CACHE_NAME = 'diankao-studio-v1-brand211';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
+  './icons/icon-192.png',
 ];
 
 self.addEventListener('install', (event) => {
