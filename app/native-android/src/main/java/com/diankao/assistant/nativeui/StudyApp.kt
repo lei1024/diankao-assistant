@@ -152,6 +152,9 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                     "settings" -> NativeSettingsPage(repo,close,{scope.launch{runCatching{refresh()}}})
                     "exam" -> NativeExamPage(close)
                     "affairs" -> CurrentAffairsPage(close)
+                    "speed" -> SpeedLabPage(repo,close)
+                    "sequence" -> SpeedLabPage(repo,close,"sequence")
+                    "mind" -> MindLabPage(repo,close)
                     "mastery" -> MasteryPage(mastery,region,close,onLesson={lesson->
                         lessonFocus=lesson.id;lessonReturn="mastery";subPage="lessons"
                     },onPractice={node,guided->
@@ -193,6 +196,9 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {CoachDashboard(coach,region,draft!=null,draft?.text("paperTitle").orEmpty(),busy,
                                         onGoal={goalOpen=true},onContinue={draft?.let{history(it)}},onTraining={startSmart()},onReview={startDue()},onRegion={region=it})}
                                     item {SprintCard(sprint,sprintProgress,onOpen={sprintOpen=true})}
+                                    item {SpeedLabCard(repo,onOpen={subPage="speed"})}
+                                    item {SequenceLabCard(onOpen={subPage="sequence"})}
+                                    item {MindLabCard(onOpen={subPage="mind"})}
                                     item {MasteryCard(mastery,onOpen={subPage="mastery"})}
                                     item {LearnCard(onOpen={lessonFocus="";lessonReturn="";subPage="lessons"})}
                                     item {CurrentAffairsCard(onOpen={subPage="affairs"})}
@@ -273,6 +279,9 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                 }
                                 2->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                                     item {RegionTabs(region){region=it}}
+                                    item {SpeedLabCard(repo,onOpen={subPage="speed"})}
+                                    item {SequenceLabCard(onOpen={subPage="sequence"})}
+                                    item {MindLabCard(onOpen={subPage="mind"})}
                                     item {MasteryCard(mastery,onOpen={subPage="mastery"})}
                                     item {LearnCard(onOpen={lessonFocus="";lessonReturn="";subPage="lessons"})}
                                     item {CurrentAffairsCard(onOpen={subPage="affairs"})}

@@ -206,21 +206,42 @@ internal class StudyRepository(private val context:Context){
         db.put("customPapers",copy.text("id"),copy);copy
     }
     suspend fun deleteCustom(id:String)=withContext(Dispatchers.IO){db.delete("customPapers",id)}
+    suspend fun mindRuns():List<JSONObject> = withContext(Dispatchers.IO){db.all("mindRuns").take(160)}
+    suspend fun saveMindRun(row:JSONObject)=withContext(Dispatchers.IO){
+        require(row.text("id").startsWith("mind_")&&MindEngine.type(row.text("kind"))!=null)
+        db.put("mindRuns",row.text("id"),row)
+    }
+    suspend fun speedRuns():List<JSONObject> = withContext(Dispatchers.IO){
+        val all=db.all("speedRuns");all.filter{it.text("status")=="active"}+all.filter{it.text("status")=="complete"}.take(160)
+    }
+    private fun validSpeedRun(run:JSONObject)=run.text("id").matches(Regex("speed_[A-Za-z0-9_-]+"))&&
+        run.text("status") in setOf("active","complete")&&run.text("mode") in setOf("count","time")&&
+        run.optInt("difficulty") in 1..3&&run.optInt("limit") in 1..300&&run.strings("kinds").isNotEmpty()&&
+        run.strings("kinds").all{SpeedEngine.type(it)!=null}&&run.items("results").size<=300&&run.items("replay").size<=300
+    suspend fun saveSpeedRun(run:JSONObject)=withContext(Dispatchers.IO){
+        require(validSpeedRun(run)){"无效速算训练记录"}
+        db.transaction{
+            val before=db.get("speedRuns",run.text("id"))
+            if(before!=null&&(before.text("status")=="complete"&&run.text("status")!="complete"||
+                before.items("results").size>run.items("results").size||stamp(before)>stamp(run)))return@transaction
+            db.put("speedRuns",run.text("id"),run)
+        }
+    }
     suspend fun backup(includeKey:Boolean=false)=withContext(Dispatchers.IO){
         val s=db.get("settings","app_settings")?.copyJson()?:JSONObject()
         val hasKey=s.optJSONObject("byok")?.text("apiKey")?.isNotBlank()==true
         if(!includeKey)s.optJSONObject("byok")?.put("apiKey","")
         s.remove("sync")
         json("schemaVersion" to "1.0","app" to "diankao-exam-platform","apiKeyRedacted" to (!includeKey&&hasKey),
-            "data" to json("customPapers" to db.all("customPapers").array(),"attempts" to db.all("attempts").array(),"wrongBook" to db.all("wrongBook").array(),"settings" to s,"sessions" to db.all("sessions").array(),"sketches" to db.all("sketches").array(),"sprints" to db.all("sprints").array()))
+            "data" to json("customPapers" to db.all("customPapers").array(),"attempts" to db.all("attempts").array(),"wrongBook" to db.all("wrongBook").array(),"settings" to s,"sessions" to db.all("sessions").array(),"sketches" to db.all("sketches").array(),"sprints" to db.all("sprints").array(),"speedRuns" to db.all("speedRuns").array(),"mindRuns" to db.all("mindRuns").array()))
     }
     suspend fun importBackup(payload:JSONObject)=withContext(Dispatchers.IO){
         val data=payload.optJSONObject("data")?:error("备份格式无效：缺少 data 节点")
         var count=0
         db.transaction {
-            for(bucket in listOf("customPapers","attempts","wrongBook","sessions","sketches","sprints")){
+            for(bucket in listOf("customPapers","attempts","wrongBook","sessions","sketches","sprints","speedRuns","mindRuns")){
                 for(row in data.items(bucket)){
-                    val id=row.text("id");if(id.isBlank())continue
+                    val id=row.text("id");if(id.isBlank()||(bucket=="speedRuns"&&!validSpeedRun(row)))continue
                     val previous=db.get(bucket,id);if(previous!=null&&stamp(previous)>stamp(row))continue
                     db.put(bucket,id,row);count++
                 }
