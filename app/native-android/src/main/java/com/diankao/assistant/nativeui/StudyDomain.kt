@@ -105,7 +105,7 @@ internal object PaperFactory {
         qs.forEachIndexed{i,q->val k=q.text("materialId").ifBlank{"single_$i"};map.getOrPut(k){mutableListOf()}.add(q)}
         return map.values.map{it.sortedBy{q->q.optInt("sourceQid",q.optInt("id"))}}
     }
-    fun topic(bank:JSONObject,region:String,filter:TopicFilter,seen:Set<String>):JSONObject {
+    fun topic(bank:JSONObject,region:String,filter:TopicFilter,seen:Set<String>,preferred:Set<String> = emptySet()):JSONObject {
         val all=bank.items("questions")
         val cutoff=when(filter.years){"5"->2022;"3"->2024;else->2008}
         val matched=all.filter{it.optInt("year",2026)>=cutoff&&(filter.subType=="all"||it.text("subType")==filter.subType)}
@@ -114,6 +114,7 @@ internal object PaperFactory {
         var groups=group(matched)
         groups=when(filter.order){"newest"->groups.sortedByDescending{it.first().optInt("year")};"sequential"->groups;else->groups.shuffled()}
         if(filter.unseen)groups=groups.sortedBy{g->when(g.count{it.text("uid") in seen}){0->0;g.size->2;else->1}}
+        if(preferred.isNotEmpty())groups=groups.sortedByDescending{g->g.count{it.text("uid") in preferred}}
         val chosen=ArrayList<JSONObject>()
         for(g in groups){ if(chosen.size>=filter.count)break;chosen.addAll(g) }
         val materials=bank.optJSONObject("materials")?:JSONObject()

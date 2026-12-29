@@ -55,6 +55,15 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
     var customExpanded by remember { mutableStateOf(false) }
     var goalOpen by remember { mutableStateOf(false) }
     var sprintOpen by rememberSaveable { mutableStateOf(false) }
+    var lessonFocus by rememberSaveable{mutableStateOf("")}
+    var lessonReturn by rememberSaveable{mutableStateOf("")}
+    var mastery by remember{mutableStateOf<MasteryPlan?>(null)}
+    LaunchedEffect(region,state){
+        mastery=null
+        try{mastery=repo.mastery(region,state.items("attempts"),state.items("wrong"))}
+        catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(_:Exception){}
+    }
     val snack=remember { SnackbarHostState() }
     suspend fun refresh() { state=repo.state() }
     fun run(block:suspend ()->Unit) {
@@ -143,8 +152,13 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                     "settings" -> NativeSettingsPage(repo,close,{scope.launch{runCatching{refresh()}}})
                     "exam" -> NativeExamPage(close)
                     "affairs" -> CurrentAffairsPage(close)
-                    "lessons" -> LessonPage(repo,region,close){lesson->
-                        run {active=ActivePaper(repo.lessonPaper(region,lesson),json("practiceFeedback" to true,"autoNext" to false))}
+                    "mastery" -> MasteryPage(mastery,region,close,onLesson={lesson->
+                        lessonFocus=lesson.id;lessonReturn="mastery";subPage="lessons"
+                    },onPractice={node,guided->
+                        run{active=ActivePaper(repo.lessonPaper(region,node.lesson,node.dueWrongUids,precise=!guided),json("practiceFeedback" to true,"autoNext" to false,"stepCoach" to guided))}
+                    })
+                    "lessons" -> LessonPage(repo,region,{subPage=lessonReturn;lessonFocus="";lessonReturn="";scope.launch{runCatching{refresh()}}},lessonFocus){lesson->
+                        run {active=ActivePaper(repo.lessonPaper(region,lesson),json("practiceFeedback" to true,"autoNext" to false,"stepCoach" to true))}
                     }
                     "wrong" -> NativeWrongPage(state.items("wrong"),repo,close,{scope.launch{runCatching{refresh()}}},{field->
                         run {val p=repo.wrong(field);subPage="";active=ActivePaper(p,JSONObject())}
@@ -179,7 +193,8 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                     item {CoachDashboard(coach,region,draft!=null,draft?.text("paperTitle").orEmpty(),busy,
                                         onGoal={goalOpen=true},onContinue={draft?.let{history(it)}},onTraining={startSmart()},onReview={startDue()},onRegion={region=it})}
                                     item {SprintCard(sprint,sprintProgress,onOpen={sprintOpen=true})}
-                                    item {LearnCard(onOpen={subPage="lessons"})}
+                                    item {MasteryCard(mastery,onOpen={subPage="mastery"})}
+                                    item {LearnCard(onOpen={lessonFocus="";lessonReturn="";subPage="lessons"})}
                                     item {CurrentAffairsCard(onOpen={subPage="affairs"})}
                                     item {CoachWeek(coach)}
                                     item {
@@ -258,7 +273,8 @@ private val navs=listOf(Nav("学习",Icons.Outlined.Home),Nav("题库",Icons.Out
                                 }
                                 2->LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                                     item {RegionTabs(region){region=it}}
-                                    item {LearnCard(onOpen={subPage="lessons"})}
+                                    item {MasteryCard(mastery,onOpen={subPage="mastery"})}
+                                    item {LearnCard(onOpen={lessonFocus="";lessonReturn="";subPage="lessons"})}
                                     item {CurrentAffairsCard(onOpen={subPage="affairs"})}
                                     item {CoachWeek(coach)}
                                     item {CoachSkills(coach,onModule={openModule(it)})}

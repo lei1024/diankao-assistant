@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.2.0"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.0"
 }
-val version = (System.getenv("APP_VERSION") ?: "5.0.0").removePrefix("v")
+val version = (System.getenv("APP_VERSION") ?: "6.0.0").removePrefix("v")
 val semver = version.split(".").map { it.toIntOrNull() ?: 0 }
 val privateAssets = layout.buildDirectory.dir("generated/study-assets")
 val syncStudyAssets by tasks.registering(Sync::class) {

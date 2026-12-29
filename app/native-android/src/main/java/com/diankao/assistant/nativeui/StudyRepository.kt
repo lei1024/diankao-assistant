@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.AtomicFile
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -66,22 +68,33 @@ internal class StudyRepository(private val context:Context){
         val bank=asset(mod.text("file"));val seen=withContext(Dispatchers.IO){db.all("attempts").flatMap{it.strings("answeredUids")}.toSet()}
         val p=PaperFactory.topic(bank,scope,filter,seen);cache(p);return p
     }
-    suspend fun lessonCounts(region:String):Map<String,Int> {
+    private val masteryIndexMutex=Mutex()
+    private val masteryIndexes=mutableMapOf<String,MasteryIndex>()
+    suspend fun masteryIndex(region:String):MasteryIndex {
         require(region in setOf("yn","national"))
-        return withContext(Dispatchers.IO){
-            LessonCatalog.all.groupBy{it.module}.flatMap{(module,lessons)->
-                val rows=asset("study-data/banks/$region/$module.json").items("questions")
-                lessons.map{lesson->lesson.id to rows.count(lesson::matches)}
-            }.toMap()
+        return masteryIndexMutex.withLock {
+            masteryIndexes[region]?:withContext(Dispatchers.IO){
+                val rows=LessonCatalog.modules.keys.associateWith{module->asset("study-data/banks/$region/$module.json").items("questions")}
+                MasteryEngine.buildIndex(LessonCatalog.all,rows).also{masteryIndexes[region]=it}
+            }
         }
     }
-    suspend fun lessonPaper(region:String,lesson:VisualLesson):JSONObject {
+    suspend fun mastery(region:String,attempts:List<JSONObject>,wrong:List<JSONObject>):MasteryPlan {
+        val index=masteryIndex(region)
+        return withContext(Dispatchers.Default){MasteryEngine.plan(index.related,attempts,wrong,region,diagnosticIndex=index.diagnostic)}
+    }
+    suspend fun lessonCounts(region:String):Map<String,Int> {
+        return masteryIndex(region).related.mapValues{it.value.size}
+    }
+    suspend fun lessonPaper(region:String,lesson:VisualLesson,preferred:Set<String> = emptySet(),precise:Boolean=false):JSONObject {
         require(region in setOf("yn","national"))
         val bank=asset("study-data/banks/$region/"+lesson.module+".json")
-        val matched=bank.items("questions").filter(lesson::matches)
+        val all=bank.items("questions").filter(lesson::matches)
+        val diagnostic=all.filter{MasteryEngine.diagnosticMatch(lesson,it)}
+        val matched=if(precise&&diagnostic.isNotEmpty())all.filter{MasteryEngine.diagnosticMatch(lesson,it)||it.text("uid") in preferred} else all
         require(matched.isNotEmpty()){"暂无匹配该考点的真题"}
         val seen=withContext(Dispatchers.IO){db.all("attempts").flatMap{it.strings("answeredUids")}.toSet()}
-        val p=PaperFactory.topic(bank.copyJson().put("questions",matched.array()),region,TopicFilter(5,"newest","all","all",true),seen)
+        val p=PaperFactory.topic(bank.copyJson().put("questions",matched.array()),region,TopicFilter(5,"newest","all","all",true),seen,preferred)
         p.put("title",lesson.title+"（考点关联练习）").put("shortTitle",lesson.title)
         p.optJSONObject("topicConfig")?.put("lessonId",lesson.id)
         cache(p);return p

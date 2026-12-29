@@ -41,10 +41,10 @@ private fun mastered(c:Context,id:String,yes:Boolean){lessonPrefs(c).edit().putB
         }
     }
 }
-@Composable internal fun LessonPage(repo:StudyRepository,region:String,onBack:()->Unit,onPractice:(VisualLesson)->Unit){
+@Composable internal fun LessonPage(repo:StudyRepository,region:String,onBack:()->Unit,initialLesson:String="",onPractice:(VisualLesson)->Unit){
     val c=LocalContext.current
-    var module by rememberSaveable{mutableStateOf("sec6")}
-    var selected by rememberSaveable{mutableStateOf("")}
+    var module by rememberSaveable{mutableStateOf(LessonCatalog.find(initialLesson)?.module?:"sec6")}
+    var selected by rememberSaveable{mutableStateOf(initialLesson)}
     var choice by rememberSaveable{mutableIntStateOf(-1)}
     var revision by remember{mutableIntStateOf(0)}
     var counts by remember{mutableStateOf(mapOf<String,Int>())}

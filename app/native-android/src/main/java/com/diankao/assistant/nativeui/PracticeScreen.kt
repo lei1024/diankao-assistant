@@ -55,6 +55,9 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
     val highlights=remember{mutableStateMapOf<String,List<String>>().apply{initial.optJSONObject("highlights")?.let{j->j.keys().forEach{k->put(k,j.strings(k))}}}}
     val confidence=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("confidence")?.toStringMap().orEmpty())}}
     val hintLevels=remember{mutableStateMapOf<String,Int>().apply{initial.optJSONObject("hintLevels")?.let{j->j.keys().forEach{k->put(k,j.optInt(k))}}}}
+    val stepTraces=remember{mutableStateMapOf<String,JSONObject>().apply{initial.optJSONObject("stepTrace")?.let{j->j.keys().forEach{k->j.optJSONObject(k)?.let{put(k,it.copyJson())}}}}}
+    val stepCoach=initial.optBoolean("stepCoach",false)
+
     val wrongReasons=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("wrongReasons")?.toStringMap().orEmpty())}}
     val coachTips=remember{mutableStateMapOf<String,String>().apply{putAll(initial.optJSONObject("coachTips")?.toStringMap().orEmpty())}}
     var coachConfirm by remember{mutableStateOf(false)}
@@ -112,7 +115,9 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
         "startedAt" to started,"elapsedSeconds" to elapsed,"answers" to JSONObject(answers.toMap()),
         "sprintId" to initial.text("sprintId"),"sprintStep" to initial.text("sprintStep"),"sprintMinutes" to sprintMinutes,
         "confidence" to JSONObject(confidence.toMap()),"hintLevels" to JSONObject(hintLevels.toMap()),
-        "hintUsed" to JSONObject().apply{hintLevels.forEach{(k,v)->put(k,v>0)}},
+        "stepCoach" to stepCoach,"stepTrace" to JSONObject(stepTraces.toMap()),
+        "hintUsed" to JSONObject().apply{hintLevels.forEach{(k,v)->put(k,v>0)}
+            stepTraces.forEach{(k,v)->if(StepTrace.helped(v))put(k,true)}},
         "shenlunAnswers" to JSONObject(essays.toMap()),"uncertain" to JSONObject(marks.toMap()),
         "questionTimes" to JSONObject(times.toMap()),"wrongReasons" to JSONObject(wrongReasons.toMap()),"coachTips" to JSONObject(coachTips.toMap()),
         "currentQid" to questions.getOrNull(index)?.text("id").orEmpty(),"practiceFeedback" to feedback,"autoNext" to autoNext,
@@ -304,6 +309,7 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     CardGroup {RowCell(if(essayMode)"阅读给定资料" else "展开本题材料",if(essayMode)"${related.size} 则材料 · 可随时返回" else "材料与题目同时阅读",Icons.Outlined.Article){if(essayMode)showMaterial=true else splitOpen=true}}
                 }
                 RichStudyText(if(essayMode)q.text("prompt") else q.text("stem"),fontSize=fontSize)
+
                 if(!essayMode&&!submitted) {
                     if(!revealed){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -358,6 +364,9 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     }
                 } else {
                     (listOf(q.text("img"))+q.strings("imgs")).filter{it.isNotBlank()}.distinct().forEach{AssetImage(it)}
+                    if(!essayMode&&!submitted&&!revealed&&feedback){
+                    StepCoachPanel(q,stepTraces[qid]?:JSONObject(),{next->stepTraces[qid]=next;saveNow()},stepCoach)
+                }
                     val options=q.optJSONObject("options")?:JSONObject()
                     options.keys().asSequence().sorted().forEach {letter->
                         val chosen=answers[qid]==letter
@@ -376,6 +385,8 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                     }
                     if(revealed) {
                         Box(Modifier.fillMaxWidth().bringIntoViewRequester(analysisAnchor)){SectionLabel("题目解析")}
+                        stepTraces[qid]?.let{StepReview(it)}
+
                         val related=remember(q){LessonCatalog.related(q).take(3)}
                         if(related.isNotEmpty()){
                             var lessonDialog by remember(qid){mutableStateOf<VisualLesson?>(null)}
@@ -388,9 +399,9 @@ private fun JSONObject.toStringMap(): Map<String,String> = keys().asSequence().a
                             lessonDialog?.let{LessonReviewDialog(it){lessonDialog=null}}
                         }
                         Text("参考答案  ${q.text("answer").ifBlank{"暂无"}}　你的选择  ${answers[qid]?:"未答"}",color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Medium)
-                        if(confidence[qid] in listOf("sure","unsure","guess")||(hintLevels[qid]?:0)>0){
+                        if(confidence[qid] in listOf("sure","unsure","guess")||(hintLevels[qid]?:0)>0||StepTrace.helped(stepTraces[qid])){
                             Text("我的信心："+when(confidence[qid]){"sure"->"有把握";"unsure"->"犹豫";"guess"->"猜测";else->"未标记"}+
-                                if((hintLevels[qid]?:0)>0)" · 使用思路提示" else "",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                if((hintLevels[qid]?:0)>0||StepTrace.helped(stepTraces[qid]))" · 使用思路引导" else "",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if(answer(q.text("answer")).isBlank())Text("缺少参考答案，本题不判定正误。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(q.optBoolean("disputed"))Text("此题存在答案争议",color=MaterialTheme.colorScheme.error)

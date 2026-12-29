@@ -29,19 +29,6 @@ private data class V(val x:Double,val y:Double,val z:Double) {
 private data class Face(val label:String,val center:V,val u:V,val v:V,val color:Color){
     fun vertices()=listOf(center+u*(-.5)+v*(-.5),center+u*.5+v*(-.5),center+u*.5+v*.5,center+u*(-.5)+v*.5)
 }
-private fun net(fold:Double):List<Face>{
-    val a=fold*PI/2;val c=cos(a);val s=sin(a)
-    val x=V(1.0,0.0,0.0);val y=V(0.0,1.0,0.0);val z=V(0.0,0.0,0.0)
-    val right=V(c,0.0,-s)
-    return listOf(
-        Face("A",z,x,y,jade),
-        Face("B",V(0.0,-.5-.5*c,-.5*s),x,V(0.0,c,s),amber),
-        Face("C",V(.5,0.0,0.0)+right*.5,right,y,blue),
-        Face("D",V(0.0,.5+.5*c,-.5*s),x,V(0.0,c,-s),amber),
-        Face("E",V(-.5-.5*c,0.0,-.5*s),V(c,0.0,s),y,blue),
-        Face("F",V(.5,0.0,0.0)+right+V(cos(2*a),0.0,-sin(2*a))*.5,V(cos(2*a),0.0,-sin(2*a)),y,jade)
-    )
-}
 private fun rotate(v:V,yaw:Double,pitch:Double):V{
     val a=V(v.x*cos(yaw)+v.z*sin(yaw),v.y,-v.x*sin(yaw)+v.z*cos(yaw))
     return V(a.x,a.y*cos(pitch)-a.z*sin(pitch),a.y*sin(pitch)+a.z*cos(pitch))
@@ -64,17 +51,41 @@ private fun DrawScope.faces(f:List<Face>,yaw:Double,pitch:Double,scale:Float,cen
     var fold by rememberSaveable{mutableFloatStateOf(0f)}
     var yaw by rememberSaveable{mutableFloatStateOf(0f)}
     var pitch by rememberSaveable{mutableFloatStateOf(0f)}
+    var index by rememberSaveable{mutableIntStateOf(0)}
+    val net=CubeNets.all[index.coerceIn(0,CubeNets.all.lastIndex)]
+    val pairs=remember(net){net.opposites()}
+    val colors=listOf(jade,amber,blue)
     val bg=MaterialTheme.colorScheme.surfaceVariant
+    fun pick(new:Int){index=new;fold=0f;yaw=0f;pitch=0f}
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             Text("可拖动旋转 · 铰链折叠",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
             TextButton(onClick={fold=0f;yaw=0f;pitch=0f}){Text("复位")}
         }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+            OutlinedButton(onClick={pick((index+CubeNets.all.size-1)%CubeNets.all.size)}){Text("上一种")}
+            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+                Text("形态 "+(index+1)+" / "+CubeNets.all.size,fontSize=16.sp,fontWeight=FontWeight.Bold)
+                Text(if(index==0)"经典十字形" else "有效展开图",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick={pick((index+1)%CubeNets.all.size)}){Text("下一种")}
+        }
         Canvas(Modifier.fillMaxWidth().height(248.dp).background(bg,RoundedCornerShape(18.dp)).pointerInput(Unit){
             detectDragGestures{change,drag->change.consume();yaw+=drag.x*.012f;pitch=(pitch+drag.y*.012f).coerceIn(-1.45f,1.45f)}
         }){
-            val f=net(fold.toDouble())
-            faces(f,yaw.toDouble(),pitch.toDouble(),min(size.width/(4.7f-2.1f*fold),size.height/(3.55f-1.25f*fold)),V(.5*(1-fold),0.0,-.5*fold),Color.White)
+            fun cv(v:Vec3)=V(v.x,v.y,v.z)
+            val f=net.frames(fold.toDouble()).map{face->
+                val i=pairs.indexOfFirst{face.label==it.first||face.label==it.second}.coerceAtLeast(0)
+                Face(face.label,cv(face.center),cv(face.u),cv(face.v),colors[i])
+            }
+            val all=f.flatMap{it.vertices()}
+            // Fit every net variant in the available viewport; preserve orientation and fold geometry.
+            val center=V((all.minOf{it.x}+all.maxOf{it.x})/2,(all.minOf{it.y}+all.maxOf{it.y})/2,(all.minOf{it.z}+all.maxOf{it.z})/2)
+            val projected=all.map{rotate(it+center*(-1.0),yaw.toDouble(),pitch.toDouble())}
+            val extentX=projected.maxOf{abs(it.x)}.coerceAtLeast(.5)
+            val extentY=projected.maxOf{abs(it.y)}.coerceAtLeast(.5)
+            val scale=min(size.width/(2.35*extentX),size.height/(2.35*extentY)).toFloat()
+            faces(f,yaw.toDouble(),pitch.toDouble(),scale,center,Color.White)
         }
         Text("折叠进度 "+(fold*100).toInt()+"%",fontWeight=FontWeight.SemiBold)
         Slider(value=fold,onValueChange={fold=it;if(it>.1f&&abs(yaw)<.01f&&abs(pitch)<.01f){yaw=.45f;pitch=.35f}},valueRange=0f..1f)
@@ -83,9 +94,9 @@ private fun DrawScope.faces(f:List<Face>,yaw:Double,pitch:Double,scale:Float,cen
             Pill("折起",fold==1f,{fold=1f;yaw=.55f;pitch=.45f},Modifier.weight(1f))
         }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            listOf("A ↔ F" to jade,"B ↔ D" to amber,"C ↔ E" to blue).forEach{(t,col)->Box(Modifier.weight(1f).background(col.copy(alpha=.18f),RoundedCornerShape(10.dp)).padding(9.dp),contentAlignment=Alignment.Center){Text(t,fontWeight=FontWeight.Bold)}}
+            pairs.forEachIndexed{i,p->Box(Modifier.weight(1f).background(colors[i].copy(alpha=.18f),RoundedCornerShape(10.dp)).padding(9.dp),contentAlignment=Alignment.Center){Text(p.first+" ↔ "+p.second,fontWeight=FontWeight.Bold)}}
         }
-        Text("同色是相对面，折好后绝不可能同时出现在同一个可见角。旋转观察，再检查相邻面的方向。",fontSize=13.sp,lineHeight=20.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("11 种不计旋转和镜像的有效六面体展开图。先观察形态，再预测相对面与相邻面，最后折叠验证；课程小测以第1种形态为准。",fontSize=13.sp,lineHeight=20.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 private fun cubeFaces(o:V,color:Color):List<Face>{
@@ -150,10 +161,52 @@ private fun cubeFaces(o:V,color:Color):List<Face>{
         Text(explain,fontSize=13.sp,lineHeight=20.sp)
     }
 }
+@Composable private fun EstimatePlayground(){
+    var numerator by rememberSaveable{mutableFloatStateOf(487f)}
+    var denominator by rememberSaveable{mutableFloatStateOf(163f)}
+    var precision by rememberSaveable{mutableIntStateOf(10)}
+    var spacing by rememberSaveable{mutableFloatStateOf(.4f)}
+    var reveal by rememberSaveable{mutableStateOf(false)}
+    val result=EstimateMath.roundRatio(numerator.toDouble(),denominator.toDouble(),precision.toDouble())
+    val center=(result.precise*10).roundToInt()/10.0
+    val options=listOf(center-spacing,center,center+spacing)
+    val safe=result.safeNearest(options)
+    val bg=MaterialTheme.colorScheme.surfaceVariant
+    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Knob("分子",numerator,100f..900f){numerator=it;reveal=false}
+        Knob("分母",denominator,60f..400f){denominator=it;reveal=false}
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf(1 to "整数",5 to "近5",10 to "整十",50 to "近50").forEach{(v,label)->
+                Pill(label,precision==v,{precision=v;reveal=false},Modifier.weight(1f))
+            }
+        }
+        Text("示例选项间距 "+fmt(spacing.toDouble()),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+        Slider(spacing,{spacing=(it*100).roundToInt()/100f;reveal=false},valueRange=.03f..1f)
+        Text("近似算式 "+fmt(result.roundedN)+" ÷ "+fmt(result.roundedD)+" ≈ "+fmt(result.approximate),fontSize=18.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.secondary)
+        val textColor=MaterialTheme.colorScheme.onSurface.toArgb()
+        Canvas(Modifier.fillMaxWidth().height(125.dp).background(bg,RoundedCornerShape(14.dp))){
+            val low=min(result.lower,options.first())-.08
+            val high=max(result.upper,options.last())+.08
+            fun x(v:Double)=16.dp.toPx()+((v-low)/(high-low)).toFloat()*(size.width-32.dp.toPx())
+            val y=size.height*.51f
+            drawLine(Color(0xFF9BAAA4),Offset(16.dp.toPx(),y),Offset(size.width-16.dp.toPx(),y),strokeWidth=2.dp.toPx())
+            drawLine(jade.copy(alpha=.38f),Offset(x(result.lower),y),Offset(x(result.upper),y),strokeWidth=22.dp.toPx(),cap=StrokeCap.Round)
+            val paint=android.graphics.Paint(3).apply{color=textColor;textSize=11.dp.toPx();textAlign=android.graphics.Paint.Align.CENTER}
+            options.forEachIndexed{i,v->drawCircle(if(i==safe)jade else amber,5.dp.toPx(),Offset(x(v),y));drawContext.canvas.nativeCanvas.drawText(fmt(v),x(v),y+22.dp.toPx(),paint)}
+            drawLine(blue,Offset(x(result.approximate),y-22.dp.toPx()),Offset(x(result.approximate),y+8.dp.toPx()),3.dp.toPx())
+            if(reveal)drawCircle(purple,6.dp.toPx(),Offset(x(result.precise),y-13.dp.toPx()))
+        }
+        Text("青色区间：舍入可能范围 "+fmt(result.lower)+" ～ "+fmt(result.upper)+"；蓝线：估算值。候选项围绕真实比值设置，仅为教学演示。",fontSize=12.sp,lineHeight=19.sp)
+        FormulaReadout(if(safe!=null)"误差界支持唯一最近选项 "+fmt(options[safe]) else "区间跨选项边界，需要精算","安全条件：整个可能区间都落在同一选项的相邻中点之间。")
+        InkButton(if(reveal)"隐藏精确值" else "显示精确值验证",Modifier.fillMaxWidth()){reveal=!reveal}
+        if(reveal)Text("精算值（四位小数） "+String.format(Locale.ROOT,"%.4f",result.precise)+" · 本次实际绝对误差 "+String.format(Locale.ROOT,"%.4f",result.error),fontSize=14.sp,fontWeight=FontWeight.Medium)
+    }
+}
 @Composable private fun NumbersVisual(kind:String){
     var a by rememberSaveable(kind){mutableFloatStateOf(when(kind){"growth"->20f;"share"->30f;"weighted"->2f;"mix"->100f;"ratio"->37f;"work"->6f;"travel"->10f;"profit"->50f;"parts"->3f;"scale"->2f;"sequence"->3f;else->20f})}
     var b by rememberSaveable(kind){mutableFloatStateOf(when(kind){"growth"->100f;"share"->120f;"weighted"->3f;"mix"->300f;"ratio"->89f;"work"->3f;"travel"->20f;"profit"->80f;"parts"->5f;"sequence"->10f;else->15f})}
     var mode by rememberSaveable{mutableStateOf(true)}
+    var demoFraction by rememberSaveable(kind){mutableFloatStateOf(.5f)}
     when(kind){
         "growth"->{
             val base=b.toDouble();val now=VisualMath.current(base,a.toDouble())
@@ -198,24 +251,49 @@ private fun cubeFaces(o:V,color:Color):List<Face>{
         }
         "work"->{
             val time=VisualMath.work(a.toDouble(),b.toDouble())
-            Bars(listOf("甲独做（小时）" to a.toDouble(),"乙独做（小时）" to b.toDouble(),"合作（小时）" to time),"h")
+            val t=time*demoFraction
+            val pa=(t/a).coerceIn(0.0,1.0)
+            val pb=(t/b).coerceIn(0.0,1.0)
+            Text("实时协作 · 已完成 "+fmt((pa+pb)*100)+"%",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.secondary)
+            Canvas(Modifier.fillMaxWidth().height(72.dp)){
+                val y=size.height*.35f;val h=24.dp.toPx()
+                drawRoundRect(Color(0xFFB6C6C1).copy(alpha=.5f),Offset(0f,y),Size(size.width,h),CornerRadius(6.dp.toPx()))
+                if(pa>0)drawRect(jade,Offset(0f,y),Size(size.width*pa.toFloat(),h))
+                if(pb>0)drawRect(amber,Offset(size.width*pa.toFloat(),y),Size(size.width*pb.toFloat(),h))
+            }
+            Text("甲 "+fmt(pa*100)+"%（绿） · 乙 "+fmt(pb*100)+"%（橙） · 剩余 "+fmt((1-pa-pb).coerceAtLeast(0.0)*100)+"%",fontSize=12.sp)
+            Text("合作进行到 "+fmt(t)+" 小时",fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+            Slider(demoFraction,{demoFraction=it},valueRange=0f..1f)
             Knob("甲独做时间",a,1f..12f,"h"){a=it};Knob("乙独做时间",b,1f..12f,"h"){b=it}
-            FormulaReadout("1 ÷ (1/"+a.toInt()+" + 1/"+b.toInt()+") = "+fmt(time)+"h","工作量设为1，合作效率为两人效率之和。")
+            FormulaReadout("1 ÷ (1/"+a.toInt()+" + 1/"+b.toInt()+") = "+fmt(time)+"h","工作量设为1；绿橙两段的每小时增长速度不同，但相加正好是合作效率。")
         }
         "travel"->{
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){Pill("相向",mode,{mode=true},Modifier.weight(1f));Pill("同向追及",!mode,{mode=false},Modifier.weight(1f))}
             val time=VisualMath.travel(60.0,a.toDouble(),b.toDouble(),mode)
-            Canvas(Modifier.fillMaxWidth().height(74.dp)){
-                val y=size.height/2;val s=12.dp.toPx();val begin=s;val end=size.width-s
-                drawLine(Color(0xFF9CAFA9),Offset(begin,y),Offset(end,y),4.dp.toPx())
-                drawCircle(jade,11.dp.toPx(),Offset(begin,y));drawCircle(amber,11.dp.toPx(),Offset(end,y))
-                drawLine(jade,Offset(begin+14.dp.toPx(),y-15.dp.toPx()),Offset(begin+65.dp.toPx(),y-15.dp.toPx()),4.dp.toPx())
-                val dx=if(mode)-55.dp.toPx() else 40.dp.toPx()
-                drawLine(amber,Offset(end-14.dp.toPx(),y+15.dp.toPx()),Offset(end-14.dp.toPx()+dx,y+15.dp.toPx()),4.dp.toPx())
+            val horizon=if(time.isFinite())time else 2.0
+            val t=horizon*demoFraction
+            val left=a*t
+            val right=60+(if(mode)-1 else 1)*b*t
+            val maxPos=if(mode)60.0 else max(60+b*horizon,a*horizon)
+            val gap=abs(right-left)
+            val textColor=MaterialTheme.colorScheme.onSurface.toArgb()
+            Canvas(Modifier.fillMaxWidth().height(134.dp).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(13.dp))){
+                val margin=22.dp.toPx();val width=size.width-2*margin
+                fun x(v:Double)=margin+(v/maxPos).toFloat()*width
+                val y=size.height*.49f
+                drawLine(Color(0xFF9CAFA9),Offset(margin,y),Offset(size.width-margin,y),4.dp.toPx())
+                drawLine(jade.copy(alpha=.5f),Offset(x(0.0),y-8.dp.toPx()),Offset(x(left),y-8.dp.toPx()),4.dp.toPx())
+                drawLine(amber.copy(alpha=.5f),Offset(x(60.0),y+8.dp.toPx()),Offset(x(right),y+8.dp.toPx()),4.dp.toPx())
+                drawCircle(jade,9.dp.toPx(),Offset(x(left),y-8.dp.toPx()))
+                drawCircle(amber,9.dp.toPx(),Offset(x(right),y+8.dp.toPx()))
+                val paint=android.graphics.Paint(3).apply{color=textColor;textSize=12.dp.toPx();textAlign=android.graphics.Paint.Align.CENTER}
+                drawContext.canvas.nativeCanvas.drawText("甲 "+fmt(left),x(left),y-23.dp.toPx(),paint)
+                drawContext.canvas.nativeCanvas.drawText("乙 "+fmt(right),x(right),y+34.dp.toPx(),paint)
             }
-            Text("初始距离 60 km · 绿在后，橙在前")
-            Knob("绿速度",a,5f..40f,"km/h"){a=it};Knob("橙速度",b,5f..40f,"km/h"){b=it}
-            FormulaReadout(if(time.isFinite())"时间 = "+fmt(time)+"h" else "不能追及","每小时距离"+(if(mode)"缩短两人速度之和" else "变化为后车速度减前车速度")+".")
+            Text("已过 "+fmt(t)+"h · 相距 "+fmt(gap)+"km（起始距离60km）",fontSize=14.sp,fontWeight=FontWeight.Medium)
+            Slider(demoFraction,{demoFraction=it},valueRange=0f..1f)
+            Knob("甲速度",a,5f..40f,"km/h"){a=it};Knob("乙速度",b,5f..40f,"km/h"){b=it}
+            FormulaReadout(if(time.isFinite())"时间 = "+fmt(time)+"h" else "不能追及","每小时距离"+(if(mode)"缩短两人速度之和" else "变化为后车速度减前车速度")+(if(!time.isFinite())"；此处演示前两小时。" else "。"))
         }
         "profit"->{
             val listPrice=100+a.toDouble();val price=listPrice*b/100
@@ -283,6 +361,7 @@ private fun cubeFaces(o:V,color:Color):List<Face>{
             SectionLabel("理解实验室")
             Text(lesson.anchor,fontSize=19.sp,fontWeight=FontWeight.Bold)
             when(lesson.visual){
+                "estimate"->EstimatePlayground()
                 "cube"->CubePlayground()
                 "voxel"->VoxelPlayground()
                 "rotation"->RotationVisual()
