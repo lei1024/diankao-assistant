@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-31T10:42:17+08:00",
-  "date": "2026-12-31",
+  "updatedAt": "2027-01-01T10:44:21+08:00",
+  "date": "2027-01-01",
   "checks": [
     {
       "source": "中国政府网",
       "status": "ok",
-      "candidates": 7,
+      "candidates": 8,
       "endpoint": "https://www.gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json"
     },
     {
       "source": "中国政府网",
       "status": "ok",
-      "candidates": 33,
+      "candidates": 34,
       "endpoint": "https://www.gov.cn/yaowen/liebiao/YAOWENLIEBIAO.json"
     },
     {
@@ -24,17 +24,31 @@
     {
       "source": "云南网",
       "status": "ok",
-      "candidates": 23,
+      "candidates": 22,
       "endpoint": "https://yn.yunnan.cn/"
     },
     {
       "source": "财政部",
       "status": "ok",
-      "candidates": 6,
+      "candidates": 8,
       "endpoint": "https://www.mof.gov.cn/zhengwuxinxi/zhengcefabu/"
     }
   ],
   "cards": [
+    {
+      "id": "1e15ec1293e92b8b9b78",
+      "title": "汲取奋进力量 共赴新的征程——习近平主席二〇二七年新年贺词激励云南省干部群众",
+      "url": "https://yn.yunnan.cn/system/2027/01/01/034238133.shtml",
+      "date": "2027-01-01",
+      "source": "云南网",
+      "region": "云南",
+      "theme": "民生保障",
+      "kind": "metadata",
+      "summary": "来源发布了这项信息。以下是学习切入点，具体事实和实施时间请查看原文。",
+      "exam": "用服务对象、供给方式、落实机制三格记录，关注可及性、公平性。",
+      "essay": "练习把来源中的具体举措整理成「问题—做法—效果」；尚未公布的效果不要写成事实。",
+      "recall": "不看标题，复述这条信息的发布主体、主题与适用范围；再对照原文核实。"
+    },
     {
       "id": "af7b3a864b1314681ded",
       "title": "云南全省交通商贸文体领域认真学习贯彻省委经济工作会议精神",
@@ -78,11 +92,67 @@
       "recall": "不看标题，复述这条信息的发布主体、主题与适用范围；再对照原文核实。"
     },
     {
+      "id": "af531c67f1f6531eb6dd",
+      "title": "国务院办公厅关于开展第三次全国污染源普查的通知",
+      "url": "https://www.gov.cn/zhengce/content/202612/content_7090195.htm",
+      "date": "2026-12-31",
+      "source": "中国政府网",
+      "region": "全国",
+      "theme": "基层治理",
+      "kind": "metadata",
+      "summary": "来源发布了这项信息。以下是学习切入点，具体事实和实施时间请查看原文。",
+      "exam": "按问题—主体—措施—反馈梳理；区分文件发布、实施日期、工作目标及完成情况。",
+      "essay": "练习把来源中的具体举措整理成「问题—做法—效果」；尚未公布的效果不要写成事实。",
+      "recall": "不看标题，复述这条信息的发布主体、主题与适用范围；再对照原文核实。"
+    },
+    {
+      "id": "883585d08ccc6ae85131",
+      "title": "国家铁路元旦假期运输预计发送旅客7800万人次",
+      "url": "https://www.gov.cn/yaowen/liebiao/202612/content_7090295.htm",
+      "date": "2026-12-31",
+      "source": "中国政府网",
+      "region": "全国",
+      "theme": "文化与开放",
+      "kind": "metadata",
+      "summary": "来源发布了这项信息。以下是学习切入点，具体事实和实施时间请查看原文。",
+      "exam": "记录资源、服务、产业及开放通道，思考如何让地方优势转化为发展优势。",
+      "essay": "练习把来源中的具体举措整理成「问题—做法—效果」；尚未公布的效果不要写成事实。",
+      "recall": "不看标题，复述这条信息的发布主体、主题与适用范围；再对照原文核实。"
+    },
+    {
+      "id": "f46d347d67981a01a36e",
+      "title": "国务院批准推广自贸试验区第八批改革试点经验",
+      "url": "https://www.gov.cn/yaowen/liebiao/202612/content_7090287.htm",
+      "date": "2026-12-31",
+      "source": "中国政府网",
+      "region": "全国",
+      "theme": "基层治理",
+      "kind": "metadata",
+      "summary": "来源发布了这项信息。以下是学习切入点，具体事实和实施时间请查看原文。",
+      "exam": "按问题—主体—措施—反馈梳理；区分文件发布、实施日期、工作目标及完成情况。",
+      "essay": "练习把来源中的具体举措整理成「问题—做法—效果」；尚未公布的效果不要写成事实。",
+      "recall": "不看标题，复述这条信息的发布主体、主题与适用范围；再对照原文核实。"
+    },
+    {
       "id": "8963194022e19fc74f1b",
       "title": "2025年全国专利密集型产业增加值数据公告",
       "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261231_1966222.html",
       "date": "2026-12-31",
       "source": "国家统计局",
+      "region": "全国",
+      "theme": "经济发展",
+      "kind": "metadata",
+      "summary": "来源发布了这项信息。以下是学习切入点，具体事实和实施时间请查看原文。",
+      "exam": "分清统计期、统计口径、政策工具与结果；关注供需两侧，勿把目标当成实际成效。",
+      "essay": "练习把来源中的具体举措整理成「问题—做法—效果」；尚未公布的效果不要写成事实。",
+      "recall": "不看标题，复述这条信息的发布主体、主题与适用范围；再对照原文核实。"
+    },
+    {
+      "id": "6b185223e47cc05753c3",
+      "title": "国务院关税税则委员会关于调整对原产于加拿大的部分进口商品加征关税措施的公告",
+      "url": "https://gss.mof.gov.cn/gzdt/zhengcefabu/202612/t20261231_4007735.htm",
+      "date": "2026-12-31",
+      "source": "财政部",
       "region": "全国",
       "theme": "经济发展",
       "kind": "metadata",
